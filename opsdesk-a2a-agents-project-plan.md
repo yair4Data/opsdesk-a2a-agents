@@ -153,8 +153,8 @@ These notes are a second showcase: a public `docs/learning/` folder (notes, glos
 | Claude Code | Daily driver, plus the repo plugin you build (phase 5) |
 
 ### Accounts and keys
-- An Anthropic API key. Anthropic models fill every role (agent, user simulator, judge); see [ADR 0001](docs/adr/0001-anthropic-models-and-tau-bench-2.md) for which model plays which role.
-- **Budget rule:** set a monthly spend limit in each provider console before the first eval run.
+- None required. Every model role runs locally through Ollama at no cost ([ADR 0001](docs/adr/0001-local-models-and-tau-bench-2.md)). A hosted-model API key is optional, for anyone who wants to point a role at a hosted model.
+- **Budget rule:** if you configure a hosted model, set a monthly spend limit in its provider console before the first eval run.
 
 ---
 
@@ -676,12 +676,12 @@ CREATE INDEX ON tool_call (tool_name, status);
 ## 10. Cost control
 
 - During development: `make eval-smoke` only (10 tasks, k=1).
-- Sonnet for the user simulator and judge, **fixed** across ablations; Sonnet as the agent in every scored run, Haiku only for end-to-end wiring tests ([ADR 0001](docs/adr/0001-anthropic-models-and-tau-bench-2.md)).
+- Local models through Ollama by default, so runs cost nothing; the same model plays agent, user simulator and judge, **fixed** across ablations, and a small model is used only for end-to-end wiring tests ([ADR 0001](docs/adr/0001-local-models-and-tau-bench-2.md)).
 - Prompt caching for system prompts and policies.
 - Full runs (all tasks, k=4) only for the final tables: about 2–3 in total.
 - Cache LLM responses by request hash for tests that don't need fresh outputs.
 - Log the cost per run in `eval_run` and watch the trend.
-- **Per-run cost cap: $2 by default.** The runner stops starting new episodes once a run's spend passes it, and records the run as stopped on budget. A larger run (the full k=4 tables) needs an explicit, higher cap passed for that run.
+- **Per-run cost cap: $2 by default** (applies when a role uses a paid hosted model; local runs cost $0). The runner stops starting new episodes once a run's spend passes it, and records the run as stopped on budget. A larger run (the full k=4 tables) needs an explicit, higher cap passed for that run.
 
 ---
 

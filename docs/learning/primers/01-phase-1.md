@@ -247,10 +247,9 @@ What follows from it:
 ## Decisions for this phase
 
 Models and benchmark version are decided in
-[ADR 0001](../../adr/0001-anthropic-models-and-tau-bench-2.md): Anthropic models in every role
-(Sonnet 5.5 as the agent, user simulator and judge in every scored run; Haiku 5.5 only for
-end-to-end wiring tests), and τ-bench pinned to `v2.0.0`. Spend limits must be set before the
-first eval run.
+[ADR 0001](../../adr/0001-local-models-and-tau-bench-2.md): every role runs on a local model
+through Ollama, at no cost (the exact model is chosen by measurement in the spike), and τ-bench
+is pinned to `v2.0.0`. Hosted models stay possible as configuration.
 
 ## Check yourself (not the gate, just a warm-up)
 
