@@ -353,7 +353,7 @@ opsdesk-a2a-agents/
   - *Option B, platform mode:* your gRPC domain service holds τ²'s domain state and tool implementations. Your MCP servers call it, and at the end of an episode you export the state and score it with τ²'s evaluation logic.
   - Plan: A in week 1, B in week 2. Keep both, and check that their results agree.
 - [ ] Single-agent LangGraph baseline (one agent, all tools, policy in the system prompt).
-- [ ] Eval runner: N tasks × k trials, run concurrently with a concurrency limit (asyncio semaphore), with every trajectory stored in Postgres.
+- [ ] Eval runner: N tasks × k trials, run concurrently with a concurrency limit (asyncio semaphore), with every trajectory stored in Postgres. Enforces a per-run cost cap (section 10): once spend passes it, no new episodes start and the run is marked as stopped on budget.
 - [ ] Scorers v1: task success, pass^1 and pass^k, tokens, cost, latency.
 - [ ] Postgres schema v1 (section 9).
 - [ ] `make eval-smoke`: 10 fixed tasks, under 5 minutes.
@@ -681,6 +681,7 @@ CREATE INDEX ON tool_call (tool_name, status);
 - Full runs (all tasks, k=4) only for the final tables: about 2–3 in total.
 - Cache LLM responses by request hash for tests that don't need fresh outputs.
 - Log the cost per run in `eval_run` and watch the trend.
+- **Per-run cost cap: $2 by default.** The runner stops starting new episodes once a run's spend passes it, and records the run as stopped on budget. A larger run (the full k=4 tables) needs an explicit, higher cap passed for that run.
 
 ---
 
