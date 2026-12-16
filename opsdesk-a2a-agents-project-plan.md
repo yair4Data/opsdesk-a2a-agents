@@ -676,7 +676,7 @@ CREATE INDEX ON tool_call (tool_name, status);
 ## 10. Cost control
 
 - During development: `make eval-smoke` only (10 tasks, k=1).
-- Sonnet for the user simulator and judge, **fixed** across ablations; Sonnet as the agent during development, Opus only for the final tables ([ADR 0001](docs/adr/0001-anthropic-models-and-tau-bench-2.md)).
+- Sonnet for the user simulator and judge, **fixed** across ablations; Sonnet as the agent in every scored run, Haiku only for end-to-end wiring tests ([ADR 0001](docs/adr/0001-anthropic-models-and-tau-bench-2.md)).
 - Prompt caching for system prompts and policies.
 - Full runs (all tasks, k=4) only for the final tables: about 2–3 in total.
 - Cache LLM responses by request hash for tests that don't need fresh outputs.
