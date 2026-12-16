@@ -20,7 +20,7 @@ up: ## kind cluster -> build images -> helm install -> seed data
 down:
 	@echo "make down: not implemented yet (phase 2)"; exit 1
 
-eval-smoke: ## 10 fixed tasks, k=1, under 5 minutes
+eval-smoke: ## 10 fixed retail tasks, k=1, main local model (~2 h)
 	@echo "make eval-smoke: not implemented yet (phase 1)"; exit 1
 
 eval-full: ## All tasks, k=4: final tables only
