@@ -248,8 +248,8 @@ What follows from it:
 
 Models and benchmark version are decided in
 [ADR 0001](../../adr/0001-anthropic-models-and-tau-bench-2.md): Anthropic models in every role
-(Sonnet 5.5 as the agent during development, Opus 5.5 for benchmark runs, Sonnet 5.5 as the fixed
-user simulator and judge), and τ-bench pinned to `v2.0.0`. Spend limits must be set before the
+(Sonnet 5.5 as the agent, user simulator and judge in every scored run; Haiku 5.5 only for
+end-to-end wiring tests), and τ-bench pinned to `v2.0.0`. Spend limits must be set before the
 first eval run.
 
 ## Check yourself (not the gate, just a warm-up)
