@@ -110,4 +110,5 @@ Retail task 0 (a two-item exchange), seed 300, temperature 0, the same model in 
 - **Memory:** loaded with a 32K context, the pinned build takes 17.6 GB, all on the GPU
   (the MLX build: 20 GB), leaving about 18 GB for macOS and the Kubernetes stack.
 - **An episode takes about 12 minutes**, so 10 tasks at k=1 take about 2 hours run one at
-  a time. A smoke run under 5 minutes is only possible with the small wiring-test model.
+  a time. The owner chose to run `make eval-smoke` on the 27B model anyway, accepting
+  about 2 hours per smoke run; CI's eval gate uses the small model or recorded responses.

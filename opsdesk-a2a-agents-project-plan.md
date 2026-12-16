@@ -352,11 +352,15 @@ opsdesk-a2a-agents/
   - *Option A, benchmark mode:* a custom τ² agent class forwards each turn to your Agent API, and τ² executes the tools. Scores are comparable to the leaderboard.
   - *Option B, platform mode:* your gRPC domain service holds τ²'s domain state and tool implementations. Your MCP servers call it, and at the end of an episode you convert the conversation (tool calls and results) to τ²'s message format and score it with τ²'s evaluator, which replays it ([ADR 0002](docs/adr/0002-tau2-integration.md)).
   - Plan: A in week 1, B in week 2. Keep both, and check that their results agree.
-- [ ] Single-agent LangGraph baseline (one agent, all tools, policy in the system prompt).
-- [ ] Eval runner: N tasks × k trials, run concurrently with a concurrency limit (asyncio semaphore), with every trajectory stored in Postgres. Enforces a per-run cost cap (section 10): once spend passes it, no new episodes start and the run is marked as stopped on budget.
+- [ ] Single-agent LangGraph baseline (one agent, all tools, policy in the system prompt). Plugged into τ² as a `HalfDuplexAgent` registered with an agent factory. It never returns an empty message: an empty or malformed model reply is retried a bounded number of times, and the retries are counted per episode ([ADR 0002](docs/adr/0002-tau2-integration.md)).
+- [ ] Eval runner: N tasks × k trials, run concurrently with a concurrency limit (asyncio semaphore), with every trajectory stored in Postgres. Enforces a per-run cost cap (section 10): once spend passes it, no new episodes start and the run is marked as stopped on budget. Per [ADR 0002](docs/adr/0002-tau2-integration.md):
+  - Drives τ² through its Python API (`build_text_orchestrator` + `run_simulation`), not the `tau2 run` CLI.
+  - Points every LLM role at the configured model, including the NL-assertion judge, which has no CLI flag (override `DEFAULT_LLM_NL_ASSERTIONS`), and records each role's model in `eval_run`. A unit test checks the judge override took effect.
+  - A timeout on every model call and a wall-clock timeout per episode (τ² has neither by default).
+  - An aborted episode (timeout, crash) is recorded as an error, not as a failed task, and is reported separately from pass^k.
 - [ ] Scorers v1: task success, pass^1 and pass^k, tokens, cost, latency.
 - [ ] Postgres schema v1 (section 9).
-- [ ] `make eval-smoke`: 10 fixed tasks, under 5 minutes.
+- [ ] `make eval-smoke`: 10 fixed retail tasks, k=1, on the main local model (Qwen3.8 27B, [ADR 0001](docs/adr/0001-local-models-and-tau-bench-2.md)). About 12 minutes per episode, so roughly 2 hours one at a time: run it locally, in the background or overnight. CI can't run it (no GPU); the CI eval gate (phase 5) uses the small model or recorded responses.
 - [ ] 🧱 **Extract `agent-evals`:** once you have two stores (Postgres + an in-memory fake for tests), define the `TrajectoryStore` and `TaskSource` interfaces in `opsdesk-contracts`. Move τ²-bench-specific code into `adapters/tau2_source.py`. Add an import-linter rule: `agent_evals.core` must not import `tau2`, `langgraph` or `psycopg`.
 - [ ] 📝 Learning notes: `01-agent-loop.md`, `02-evaluating-agents.md`.
 
@@ -395,7 +399,7 @@ opsdesk-a2a-agents/
 
 **Build**
 - [ ] `proto/opsdesk/v1/domain.proto`: read and write RPCs for orders, accounts and billing. Generate code with `buf`.
-- [ ] Domain gRPC service with health checks, deadlines on every call and mapped status codes.
+- [ ] Domain gRPC service with health checks, deadlines on every call and mapped status codes. It wraps τ²'s own retail tool implementations and data rather than reimplementing them, because τ² scores by strict replay and needs identical tool outputs ([ADR 0002](docs/adr/0002-tau2-integration.md)).
 - [ ] Two MCP servers on the current spec over Streamable HTTP, stateless.
 - [ ] Idempotency keys on write tools, stored in Postgres, returning the original result on retry.
 - [ ] Local auth server (Keycloak in the cluster).
@@ -540,7 +544,7 @@ opsdesk-a2a-agents/
   - skill `new-mcp-tool`: scaffolds the proto RPC, gRPC handler, MCP tool, unit test and eval case
   - subagent `trajectory-triager`: reads failed trajectories and proposes a root cause
   - hook: blocks commits that touch `packages/` or `apps/` without tests
-- [ ] Eval gate in CI: smoke subset on every PR, failing on regression past a threshold.
+- [ ] Eval gate in CI: smoke subset on every PR, failing on regression past a threshold. Runs on the small model or recorded responses, since CI has no GPU for the 27B model ([ADR 0001](docs/adr/0001-local-models-and-tau-bench-2.md)).
 - [ ] Integration CI: kind cluster in GitHub Actions, helm install, smoke test.
 - [ ] 🧱 **Build `hybrid-retrieval` as a block from the start** (by now you know the pattern): `VectorIndex`, `KeywordIndex`, `Embedder` and `Reranker` interfaces, with Qdrant/pgvector and provider adapters.
 - [ ] 📝 Learning notes: `11-retrieval.md`, `12-coding-agent-tooling.md`.
@@ -675,7 +679,7 @@ CREATE INDEX ON tool_call (tool_name, status);
 
 ## 10. Cost control
 
-- During development: `make eval-smoke` only (10 tasks, k=1).
+- During development: `make eval-smoke` only (10 tasks, k=1, about 2 hours on the 27B model).
 - Local models through Ollama by default, so runs cost nothing; the same model plays agent, user simulator and judge, **fixed** across ablations, and a small model is used only for end-to-end wiring tests ([ADR 0001](docs/adr/0001-local-models-and-tau-bench-2.md)).
 - Prompt caching for system prompts and policies.
 - Full runs (all tasks, k=4) only for the final tables: about 2–3 in total.
