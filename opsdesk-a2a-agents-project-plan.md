@@ -348,9 +348,9 @@ opsdesk-a2a-agents/
 **🔍 Explore (in `scratch/`):** have Claude Code write a raw agent loop with the provider SDK in about 100 lines, no framework: messages list → model call → if tool calls, execute and append the results → repeat until a final answer or a step limit. Step through it in a debugger, then compare it with what LangGraph does for you.
 
 **Build**
-- [ ] **Spike (1 day): read τ²-bench's agent interface and evaluator.** Decide how your system plugs in:
+- [x] **Spike (1 day): read τ²-bench's agent interface and evaluator.** Decide how your system plugs in:
   - *Option A, benchmark mode:* a custom τ² agent class forwards each turn to your Agent API, and τ² executes the tools. Scores are comparable to the leaderboard.
-  - *Option B, platform mode:* your gRPC domain service holds τ²'s domain state and tool implementations. Your MCP servers call it, and at the end of an episode you export the state and score it with τ²'s evaluation logic.
+  - *Option B, platform mode:* your gRPC domain service holds τ²'s domain state and tool implementations. Your MCP servers call it, and at the end of an episode you convert the conversation (tool calls and results) to τ²'s message format and score it with τ²'s evaluator, which replays it ([ADR 0002](docs/adr/0002-tau2-integration.md)).
   - Plan: A in week 1, B in week 2. Keep both, and check that their results agree.
 - [ ] Single-agent LangGraph baseline (one agent, all tools, policy in the system prompt).
 - [ ] Eval runner: N tasks × k trials, run concurrently with a concurrency limit (asyncio semaphore), with every trajectory stored in Postgres. Enforces a per-run cost cap (section 10): once spend passes it, no new episodes start and the run is marked as stopped on budget.

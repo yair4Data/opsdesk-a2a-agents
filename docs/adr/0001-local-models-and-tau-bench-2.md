@@ -1,6 +1,6 @@
 # 0001. Local models via Ollama by default; τ-bench pinned to v2.0.0
 
-- **Status:** accepted (speed and memory to be confirmed by the phase 1 spike)
+- **Status:** accepted; confirmed by the phase 1 spike (see Spike results)
 - **Date:** 2026-12-16
 
 ## Context
@@ -80,9 +80,34 @@ Using one model for all three roles means Ollama keeps a single copy in memory.
 - **Sampling is controllable again.** Local models accept `temperature`, so the user simulator
   and judge run at temperature 0 as τ² intends, and runs vary less.
 - **Thinking costs time.** Models with a thinking mode can produce long reasoning on every
-  turn. Whether to turn it off is measured in the spike and recorded per run.
+  turn. The spike kept it on for scored runs (below); the setting is recorded per run.
 - **The cost cap still exists for hosted models.** The runner's per-run cost cap ($2 default,
   plan section 10) applies when a role points at a paid provider. Local runs cost $0.
 - **CI can't run the main model.** GitHub's runners have no GPU. The CI eval gate uses the
   small model or recorded responses (the plan's "cache LLM responses by request hash"), and
   the real scored runs happen on the owner's machine.
+
+## Spike results (2026-12-16)
+
+Retail task 0 (a two-item exchange), seed 300, temperature 0, the same model in every role,
+τ² v2.0.0. One run per row, so these are indications, not measurements of reliability.
+
+| Build | Thinking | Result | Wall time | Agent tool calls |
+|---|---|---|---|---|
+| `qwen3.8:27b-q4_K_M` (pinned, GGUF, digest `25b843619e94`) | on | **reward 1.0** | 12.5 min | the 5 reference calls exactly |
+| `qwen3.8:27b-q4_K_M` | off | crashed at step 25: an empty reply where the write call belonged | 5 min to crash | 4 lookups, no write |
+| `qwen3.8:latest` (MLX runner, nvfp4, digest `1aa3ff0f831c`) | off | reward 1.0 | 21.5 min | 7 (two extra lookups) |
+
+- **Keep the pinned GGUF build, with thinking on.** It was the only configuration to solve
+  the task with no wasted calls, and per call it ran several times faster than the MLX
+  build on this machine (agent turns ~4–30 s against ~70–110 s, thinking off on both).
+- **Thinking off is cheaper per turn but broke the write step.** The empty reply came at
+  the moment the agent had to call `exchange_delivered_order_items`; an earlier run of the
+  MLX build hung at the same step. Our agent wrapper retries empty replies (ADR 0002).
+- **Tool calls are well-formed** through LiteLLM's `ollama_chat/` provider: valid JSON
+  arguments matching the schemas. `reasoning_effort` has no effect on Ollama; thinking is
+  switched with `think: false`.
+- **Memory:** loaded with a 32K context, the pinned build takes 17.6 GB, all on the GPU
+  (the MLX build: 20 GB), leaving about 18 GB for macOS and the Kubernetes stack.
+- **An episode takes about 12 minutes**, so 10 tasks at k=1 take about 2 hours run one at
+  a time. A smoke run under 5 minutes is only possible with the small wiring-test model.
