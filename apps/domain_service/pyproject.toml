@@ -1,0 +1,13 @@
+[project]
+name = "domain-service"
+version = "0.1.0"
+description = "gRPC service wrapping the tau2-bench domain state and tools (built in phase 2)."
+requires-python = ">=3.13"
+dependencies = ["opsdesk-contracts"]
+
+[tool.uv.sources]
+opsdesk-contracts = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"
