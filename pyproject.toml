@@ -1,0 +1,34 @@
+# Virtual workspace root: holds no code itself. Every folder under packages/
+# (reusable blocks) and apps/ (domain wiring) is its own workspace member.
+
+[tool.uv.workspace]
+members = ["packages/*", "apps/*"]
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.3",
+    "mypy>=2.4.1",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.7",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["packages/*/src"]
+
+[tool.pytest.ini_options]
+testpaths = ["packages", "apps"]
+# importlib mode lets every member keep its own tests/ folder without module-name clashes.
+addopts = "--import-mode=importlib"
+asyncio_mode = "auto"
