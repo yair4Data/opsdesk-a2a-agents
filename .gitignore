@@ -26,3 +26,6 @@ htmlcov/
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+# Throwaway explorations (plan: "Explore in scratch/"); findings go to docs/
+scratch/

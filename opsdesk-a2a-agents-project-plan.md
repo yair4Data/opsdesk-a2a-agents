@@ -153,8 +153,8 @@ These notes are a second showcase: a public `docs/learning/` folder (notes, glos
 | Claude Code | Daily driver, plus the repo plugin you build (phase 5) |
 
 ### Accounts and keys
-- An Anthropic API key. Anthropic models fill every role (agent, user simulator, judge); see [ADR 0001](docs/adr/0001-anthropic-models-and-tau-bench-2.md) for which model plays which role.
-- **Budget rule:** set a monthly spend limit in each provider console before the first eval run.
+- None required. Every model role runs locally through Ollama at no cost ([ADR 0001](docs/adr/0001-local-models-and-tau-bench-2.md)). A hosted-model API key is optional, for anyone who wants to point a role at a hosted model.
+- **Budget rule:** if you configure a hosted model, set a monthly spend limit in its provider console before the first eval run.
 
 ---
 
@@ -348,9 +348,9 @@ opsdesk-a2a-agents/
 **🔍 Explore (in `scratch/`):** have Claude Code write a raw agent loop with the provider SDK in about 100 lines, no framework: messages list → model call → if tool calls, execute and append the results → repeat until a final answer or a step limit. Step through it in a debugger, then compare it with what LangGraph does for you.
 
 **Build**
-- [ ] **Spike (1 day): read τ²-bench's agent interface and evaluator.** Decide how your system plugs in:
+- [x] **Spike (1 day): read τ²-bench's agent interface and evaluator.** Decide how your system plugs in:
   - *Option A, benchmark mode:* a custom τ² agent class forwards each turn to your Agent API, and τ² executes the tools. Scores are comparable to the leaderboard.
-  - *Option B, platform mode:* your gRPC domain service holds τ²'s domain state and tool implementations. Your MCP servers call it, and at the end of an episode you export the state and score it with τ²'s evaluation logic.
+  - *Option B, platform mode:* your gRPC domain service holds τ²'s domain state and tool implementations. Your MCP servers call it, and at the end of an episode you convert the conversation (tool calls and results) to τ²'s message format and score it with τ²'s evaluator, which replays it ([ADR 0002](docs/adr/0002-tau2-integration.md)).
   - Plan: A in week 1, B in week 2. Keep both, and check that their results agree.
 - [ ] Single-agent LangGraph baseline (one agent, all tools, policy in the system prompt).
 - [ ] Eval runner: N tasks × k trials, run concurrently with a concurrency limit (asyncio semaphore), with every trajectory stored in Postgres. Enforces a per-run cost cap (section 10): once spend passes it, no new episodes start and the run is marked as stopped on budget.
@@ -676,12 +676,12 @@ CREATE INDEX ON tool_call (tool_name, status);
 ## 10. Cost control
 
 - During development: `make eval-smoke` only (10 tasks, k=1).
-- Sonnet for the user simulator and judge, **fixed** across ablations; Sonnet as the agent in every scored run, Haiku only for end-to-end wiring tests ([ADR 0001](docs/adr/0001-anthropic-models-and-tau-bench-2.md)).
+- Local models through Ollama by default, so runs cost nothing; the same model plays agent, user simulator and judge, **fixed** across ablations, and a small model is used only for end-to-end wiring tests ([ADR 0001](docs/adr/0001-local-models-and-tau-bench-2.md)).
 - Prompt caching for system prompts and policies.
 - Full runs (all tasks, k=4) only for the final tables: about 2–3 in total.
 - Cache LLM responses by request hash for tests that don't need fresh outputs.
 - Log the cost per run in `eval_run` and watch the trend.
-- **Per-run cost cap: $2 by default.** The runner stops starting new episodes once a run's spend passes it, and records the run as stopped on budget. A larger run (the full k=4 tables) needs an explicit, higher cap passed for that run.
+- **Per-run cost cap: $2 by default** (applies when a role uses a paid hosted model; local runs cost $0). The runner stops starting new episodes once a run's spend passes it, and records the run as stopped on budget. A larger run (the full k=4 tables) needs an explicit, higher cap passed for that run.
 
 ---
 
