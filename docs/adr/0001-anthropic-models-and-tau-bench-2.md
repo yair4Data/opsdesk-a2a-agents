@@ -54,8 +54,8 @@ One model for every scored role keeps runs comparable and the cost predictable; 
   while τ²'s custom-run user simulator defaults to temperature 0. The phase 1 spike must confirm
   τ² runs with no `temperature` in the user-simulator or judge arguments. Without temperature 0,
   repeated trials differ more, so pass^k and multiple trials matter even more.
-- **Effort is a recorded setting.** Claude Opus 5.5 defaults to effort `medium` and Sonnet 5.5
-  to `high`. Every `eval_run` records the effort used for each role, and a run's effort is
+- **Effort is a recorded setting.** Sonnet 5.5 defaults to effort `high` and Haiku 5.5 to
+  `medium`. Every `eval_run` records the effort used for each role, and a run's effort is
   never left to defaults.
 - **Haiku numbers never enter a results table.** End-to-end tests that use Haiku assert only
   that an episode completes and is stored, not its score.
