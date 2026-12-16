@@ -1,0 +1,13 @@
+[importlinter]
+# Every workspace member's top-level module goes here, or its imports go unchecked.
+root_packages =
+    opsdesk_contracts
+    domain_service
+
+[importlinter:contract:packages-never-import-apps]
+name = Reusable packages never import apps
+type = forbidden
+source_modules =
+    opsdesk_contracts
+forbidden_modules =
+    domain_service
