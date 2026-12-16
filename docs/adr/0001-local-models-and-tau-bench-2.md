@@ -1,6 +1,6 @@
 # 0001. Local models via Ollama by default; τ-bench pinned to v2.0.0
 
-- **Status:** accepted (model choice to be confirmed by the phase 1 spike)
+- **Status:** accepted (speed and memory to be confirmed by the phase 1 spike)
 - **Date:** 2026-12-16
 
 ## Context
@@ -25,19 +25,21 @@ option for other users, never a requirement.
 
 | Role | Default | When |
 |---|---|---|
-| Agent, user simulator, `COMMUNICATE` judge | One mid-size local model, chosen in the phase 1 spike (candidates below) | Every scored run; never changed between runs that are compared |
+| Agent, user simulator, `COMMUNICATE` judge | `qwen3.8:27b-q4_K_M` (`ollama_chat/qwen3.8:27b-q4_K_M`) | Every scored run; never changed between runs that are compared |
 | Any role | A small local model (e.g. `qwen3:4b`, 2.5 GB) | End-to-end wiring tests and CI only: they check the plumbing works, and their scores are never reported |
 
-**Candidates for the main model** (sizes are Ollama's Q4 downloads, December 2026):
+**Main model: Qwen3.8 27B**, the owner's choice: Alibaba's newest Qwen that fits this machine
+(18 GB at 4-bit, December 2026), with tool calling and an optional thinking mode. It's a dense
+model: every parameter is used for every token, so it's slower than a mixture-of-experts model
+of similar size.
 
-| Model | Size | Notes |
-|---|---|---|
-| `qwen3.6` | 23 GB | Newest Qwen that fits; tools + thinking |
-| `qwen3:30b` | 19 GB | Mixture-of-experts (few active parameters), so fast |
-| `gpt-oss:20b` | 14 GB | Smallest; leaves the most memory for the Kubernetes stack |
+The tag is pinned (`27b-q4_K_M`, not `latest`), because Ollama updates `latest` in place, and
+every `eval_run` also records the model's digest (`ollama show`), so a silently changed model
+can't be mistaken for a change in our system.
 
-The spike picks one by measuring, on a few τ² retail tasks: whether tool calls are
-well-formed, seconds per episode, and peak memory with the rest of the stack running.
+The phase 1 spike confirms on a few τ² retail tasks that tool calls are well-formed, measures
+seconds per episode, and compares the `27b-mlx` build's speed on Apple Silicon. If speed or
+memory turns out unworkable, the fallback is `gpt-oss:20b` (14 GB, mixture-of-experts).
 
 Using one model for all three roles means Ollama keeps a single copy in memory.
 
@@ -48,6 +50,8 @@ Using one model for all three roles means Ollama keeps a single copy in memory.
 
 - **Hosted models by default (Anthropic, OpenAI):** better scores, but every run costs money,
   which the owner ruled out. Kept as an optional configuration.
+- **Other Qwen versions (`qwen3.6`, `qwen3:30b`):** older than Qwen3.8 and no smaller in
+  practice; `qwen3:30b` is faster (mixture-of-experts) and remains an option if speed matters.
 - **`qwen4` (35B):** the newest Qwen, but its smallest download is 37 GB, more than the
   machine's 36 GB of memory.
 - **DeepSeek:** the full models are hundreds of GB, and DeepSeek V3.2 has been retired from
@@ -65,8 +69,8 @@ Using one model for all three roles means Ollama keeps a single copy in memory.
   multi-agent, guardrails or retrieval move the numbers?), which a local model supports as
   well as a hosted one. The README says this explicitly. Small models may even benefit more
   from narrow context and retrieval, which makes the ablations more interesting.
-- **Zero cost, but slow.** Episodes take minutes, not seconds, and a single Mac serves only a
-  few requests at once, so concurrency is low. Smoke runs stay small (10 tasks, k=1); full
+- **Zero cost, but slow.** A dense 27B model on a laptop GPU is slow: episodes take
+  minutes, and a single Mac serves only a few requests at once, so concurrency is low. Smoke runs stay small (10 tasks, k=1); full
   k=4 runs run overnight. Every `eval_run` records wall-clock time and tokens instead of only
   dollars.
 - **Memory is the binding constraint.** The model runs on the host, using the Metal GPU, not
