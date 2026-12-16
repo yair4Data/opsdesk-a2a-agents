@@ -244,12 +244,13 @@ What follows from it:
 
 ---
 
-## Before you build: decisions this phase needs
+## Decisions for this phase
 
-1. **Agent model and provider** (the raw loop in `scratch/` is written against its SDK).
-2. **User-simulator model:** keep τ²'s default (needs an OpenAI key) or override it.
-3. **τ-bench version:** 2.0, or the `v1.0.1` tag for older comparisons.
-4. **Monthly spend limits** set in each provider console before the first run.
+Models and benchmark version are decided in
+[ADR 0001](../../adr/0001-anthropic-models-and-tau-bench-2.md): Anthropic models in every role
+(Sonnet 5.5 as the agent during development, Opus 5.5 for benchmark runs, Sonnet 5.5 as the fixed
+user simulator and judge), and τ-bench pinned to `v2.0.0`. Spend limits must be set before the
+first eval run.
 
 ## Check yourself (not the gate, just a warm-up)
 
