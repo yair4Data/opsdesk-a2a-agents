@@ -134,9 +134,10 @@ the right actions, which tests communication as well as tool use.
 > [!IMPORTANT]
 > **τ²-bench judges the end state, not the path.** Each task stores one *reference* sequence
 > of correct actions. The evaluator replays it on a fresh database to get the **target
-> state**, then compares it to the database your agent actually left behind. Your agent can
-> take a different route (different lookups, a different order) and still pass, as long as
-> the final state matches.
+> state**. It gets the agent's state the same way: it replays the tool calls recorded in the
+> conversation on another fresh database, checking each replayed result matches the recorded
+> one, then compares the two by hash. Your agent can take a different route (different
+> lookups, a different order) and still pass, as long as the final state matches.
 
 A task's `reward_basis` lists which checks count. The reward is their **product**, so every
 check must pass and each episode scores 0 or 1:
@@ -147,9 +148,13 @@ check must pass and each episode scores 0 or 1:
 | `COMMUNICATE` | The agent told the user each required piece of information (e.g. the refund amount). Checked by an LLM judge by default. |
 | `ENV_ASSERTION` | Specific assertions about the environment hold. |
 | `ACTION` | Specific tool calls were made. Not used in airline, retail or telecom; appears in a few `banking_knowledge` tasks. |
-| `NL_ASSERTION` | An LLM judge agrees with a natural-language statement. Experimental, mostly diagnostic. |
+| `NL_ASSERTION` | An LLM judge agrees with each natural-language statement in the task. Labelled experimental, but it gates almost all retail tasks (below). |
 
-The default basis is `["DB", "COMMUNICATE"]`.
+The default basis is `["DB", "COMMUNICATE"]`, but each task can set its own. In v2.0.0
+**retail**, 112 of 114 tasks use `["DB", "NL_ASSERTION"]`. 72 of those have no assertions
+(that check then scores 1 without calling a judge), so the NL-assertion judge decides 40
+tasks. That judge's model is a constant in `tau2/config.py` (`gpt-5.4-mini`), with no CLI
+flag: to keep it local you set it from Python ([ADR 0002](../../adr/0002-tau2-integration.md)).
 
 > [!WARNING]
 > **"Doing nothing" can be correct.** Many tasks require the agent to *refuse*: the policy
@@ -172,7 +177,8 @@ The default basis is `["DB", "COMMUNICATE"]`.
 The spike's question is where your system plugs in. **Option A** (benchmark mode): a custom
 agent class whose `generate_next_message` forwards the turn to your Agent API, while τ² runs
 the tools. **Option B** (platform mode): your own services run the tools, and τ²'s evaluator
-scores the exported state.
+scores the conversation, which must include each tool call and its result in τ²'s message
+format, since scoring replays them (see above).
 
 > [!WARNING]
 > **Version and provider traps for this project:**
@@ -247,10 +253,9 @@ What follows from it:
 ## Decisions for this phase
 
 Models and benchmark version are decided in
-[ADR 0001](../../adr/0001-anthropic-models-and-tau-bench-2.md): Anthropic models in every role
-(Sonnet 5.5 as the agent, user simulator and judge in every scored run; Haiku 5.5 only for
-end-to-end wiring tests), and τ-bench pinned to `v2.0.0`. Spend limits must be set before the
-first eval run.
+[ADR 0001](../../adr/0001-local-models-and-tau-bench-2.md): every role runs on Qwen3.8 27B
+through Ollama, at no cost, and τ-bench
+is pinned to `v2.0.0`. Hosted models stay possible as configuration.
 
 ## Check yourself (not the gate, just a warm-up)
 
