@@ -43,6 +43,15 @@ sequenceDiagram
 Run it: `make db-up`, have Ollama running, then `make eval TASKS=0,1 TRIALS=1`. Settings
 come from `.env` (`DATABASE_URL`, `TAU2_DATA_DIR`, `OLLAMA_URL`; see `.env.example`).
 
+`make eval-smoke` is the fixed regression check: retail tasks `0`–`9`, k=1, the main local
+model, stored with `config_name = 'smoke'`. It takes about 2 hours (roughly 12 minutes per
+episode on the 27B model), so run it in the background or overnight. CI can't run it (no
+GPU). Compare smoke runs only with each other: 10 tasks give a very wide margin of error.
+
+> [!WARNING]
+> **Keep the smoke task list fixed.** Its value is comparing runs over time. If you change
+> the task ids, earlier smoke rows no longer compare with new ones.
+
 ## Key concepts
 
 > [!IMPORTANT]
