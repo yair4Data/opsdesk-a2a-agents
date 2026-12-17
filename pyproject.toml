@@ -27,6 +27,11 @@ python_version = "3.13"
 strict = true
 files = ["packages/*/src"]
 
+[[tool.mypy.overrides]]
+# tau2-bench ships no type information (no py.typed)
+module = ["tau2", "tau2.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["packages", "apps"]
 # importlib mode lets every member keep its own tests/ folder without module-name clashes.

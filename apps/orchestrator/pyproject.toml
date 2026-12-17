@@ -4,14 +4,21 @@ version = "0.1.0"
 description = "LangGraph agents for the opsdesk domain; phase 1: the single-agent baseline and its tau2-bench adapter."
 requires-python = ">=3.13"
 dependencies = [
+    "agent-evals[tau2,postgres]",
     "audioop-lts>=0.2.1",
+    "httpx>=0.28",
     "langgraph>=1.3.4",
     "litellm>=1.80.15,<1.82.7",
     "opsdesk-contracts",
+    "pydantic-settings>=2.10",
     "tau2",
 ]
 
+[project.scripts]
+opsdesk-eval = "orchestrator.run_eval:main"
+
 [tool.uv.sources]
+agent-evals = { workspace = true }
 opsdesk-contracts = { workspace = true }
 tau2 = { git = "https://github.com/sierra-research/tau2-bench", rev = "v2.0.0" }
 
