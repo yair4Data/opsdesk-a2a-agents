@@ -1,4 +1,4 @@
-.PHONY: install lint test up down eval-smoke eval-full load-test chaos
+.PHONY: install lint test test-db db-up db-down eval up down eval-smoke eval-full load-test chaos
 
 install: ## Install every workspace member + dev tools, and the git hooks
 	uv sync --all-packages
@@ -12,6 +12,21 @@ lint: ## Lint, format check, strict types, block boundaries
 
 test: ## Unit tests with coverage (no Docker, no API keys)
 	uv run pytest --cov=packages --cov=apps --cov-report=term-missing
+
+test-db: ## Postgres store tests in their own database, opsdesk_test (make db-up first)
+	docker compose exec -T postgres sh -c 'createdb -U opsdesk opsdesk_test 2>/dev/null || true'
+	set -a; . ./.env; set +a; uv run pytest packages/agent-evals/tests/test_postgres_store.py -v
+
+db-up: ## Local Postgres in Docker (compose.yaml), waits until it accepts connections
+	docker compose up -d --wait postgres
+
+db-down: ## Stop local Postgres (data is kept in the pgdata volume)
+	docker compose down
+
+TASKS ?= 0
+TRIALS ?= 1
+eval: ## Run the baseline on tau2 retail: make eval TASKS=0,1,2 TRIALS=1 (needs db-up + Ollama)
+	uv run opsdesk-eval --tasks $(TASKS) --trials $(TRIALS)
 
 # Targets below are filled in by later phases.
 up: ## kind cluster -> build images -> helm install -> seed data
