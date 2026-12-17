@@ -1,13 +1,7 @@
 # opsdesk-a2a-agents
 
 Multi-agent customer-ops platform (LangGraph + Google ADK over A2A, MCP servers on k8s,
-gRPC, guardrails, trajectory evals on τ²-bench). The full plan, phase by phase, is
-`opsdesk-a2a-agents-project-plan.md`: read the current phase's section before starting
-work on it.
-
-Progress lives in the plan's checkboxes and nowhere else: in the same PR that finishes a
-checklist item, tick its box (`[x]`). To answer "where am I?", read the unticked boxes of
-the earliest unfinished phase.
+gRPC, guardrails, trajectory evals on τ²-bench).
 
 ## Layout and boundaries
 - `packages/*`: reusable blocks, each its own uv workspace member with its own version,
@@ -42,6 +36,4 @@ lists the rest). Python tools run through `uv run`; versions are pinned in `uv.l
 - Add every new term to `docs/learning/glossary.md` the first time it appears.
 - One ADR per significant decision in `docs/adr/NNNN-title.md`: context → decision →
   consequences.
-- Before starting a new phase, check `docs/learning/gates.md`: if the previous phase's
-  gate hasn't passed, remind me to run `/learning-gate <phase>`.
 - When I ask "why", explain the concept before showing code.

@@ -29,3 +29,9 @@ htmlcov/
 
 # Throwaway explorations (plan: "Explore in scratch/"); findings go to docs/
 scratch/
+
+# Private project plan: local only
+opsdesk-a2a-agents-project-plan.md
+# Personal Claude Code instructions and skills: local only
+CLAUDE.local.md
+.claude/skills/learning-gate/
