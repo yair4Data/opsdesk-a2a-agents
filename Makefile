@@ -28,6 +28,10 @@ TRIALS ?= 1
 eval: ## Run the baseline on tau2 retail: make eval TASKS=0,1,2 TRIALS=1 (needs db-up + Ollama)
 	uv run opsdesk-eval --tasks $(TASKS) --trials $(TRIALS)
 
+SMOKE_TASKS := 0,1,2,3,4,5,6,7,8,9
+eval-smoke: ## 10 fixed retail tasks, k=1, main local model (~2 h; needs db-up + Ollama)
+	uv run opsdesk-eval --tasks $(SMOKE_TASKS) --trials 1 --config-name smoke
+
 # Targets below are filled in by later phases.
 up: ## kind cluster -> build images -> helm install -> seed data
 	@echo "make up: not implemented yet (phase 2)"; exit 1
@@ -35,8 +39,6 @@ up: ## kind cluster -> build images -> helm install -> seed data
 down:
 	@echo "make down: not implemented yet (phase 2)"; exit 1
 
-eval-smoke: ## 10 fixed retail tasks, k=1, main local model (~2 h)
-	@echo "make eval-smoke: not implemented yet (phase 1)"; exit 1
 
 eval-full: ## All tasks, k=4: final tables only
 	@echo "make eval-full: not implemented yet (phase 6)"; exit 1
