@@ -3,6 +3,7 @@
 root_packages =
     opsdesk_contracts
     domain_service
+    orchestrator
 
 [importlinter:contract:packages-never-import-apps]
 name = Reusable packages never import apps
@@ -11,3 +12,4 @@ source_modules =
     opsdesk_contracts
 forbidden_modules =
     domain_service
+    orchestrator
