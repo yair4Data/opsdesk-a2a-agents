@@ -8,6 +8,7 @@ time, stopping new episodes once spend passes a cost cap, and storing every epis
 | Module | What | Depends on |
 |---|---|---|
 | `core/runner.py` | `run_eval`, `RunSettings`, `trial_seeds` | `opsdesk-contracts` only |
+| `core/scorers.py` | `score` (success, pass^k, tokens, cost, latency), `pass_hat_k` | `opsdesk-contracts` only |
 | `adapters/tau2_source.py` | τ²-bench as a `TaskSource` (extra `tau2`) | τ²-bench v2.0.0 |
 | `adapters/postgres_store.py` | `TrajectoryStore` on Postgres, schema v1 (extra `postgres`) | psycopg 3 |
 | `adapters/memory_store.py` | `TrajectoryStore` in memory, for tests | - |
@@ -36,7 +37,7 @@ run = EvalRun(
     cost_cap_usd=2.0,
 )
 summary = asyncio.run(run_eval(source, store, run, RunSettings(task_ids=["0", "1"], trials=4)))
-print(summary.status, summary.cost_usd)
+print(summary.status, score(summary.episodes).pass_hat_k)  # from agent_evals.core.scorers
 ```
 
 Tests: `uv run pytest packages/agent-evals`, no Docker and no τ² data needed. The Postgres
