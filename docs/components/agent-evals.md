@@ -1,11 +1,12 @@
 # agent-evals (package)
 
-Plays an agent over a benchmark, **N tasks × k trials**, and stores every episode. Scoring
-across episodes (pass^k, cost per success) comes next, in "Scorers v1".
+Plays an agent over a benchmark, **N tasks × k trials**, stores every episode, and scores
+the run: task success, pass^1..pass^k, tokens, cost (total and per success), latency p50/p95.
 
 | Module | Role |
 |---|---|
 | [`core/runner.py`](../../packages/agent-evals/src/agent_evals/core/runner.py) | `run_eval`: jobs, semaphore, budget, error episodes. No vendor imports. |
+| [`core/scorers.py`](../../packages/agent-evals/src/agent_evals/core/scorers.py) | `score(episodes) -> Scores`, `pass_hat_k`. Pure functions, no I/O. |
 | [`adapters/tau2_source.py`](../../packages/agent-evals/src/agent_evals/adapters/tau2_source.py) | τ² as a `TaskSource`: judge override, one episode, `to_episode`. |
 | [`adapters/postgres_store.py`](../../packages/agent-evals/src/agent_evals/adapters/postgres_store.py) + [`postgres_schema.sql`](../../packages/agent-evals/src/agent_evals/adapters/postgres_schema.sql) | Schema v1 and the store. |
 | [`adapters/memory_store.py`](../../packages/agent-evals/src/agent_evals/adapters/memory_store.py) | The test fake. |
@@ -64,6 +65,17 @@ come from `.env` (`DATABASE_URL`, `TAU2_DATA_DIR`, `OLLAMA_URL`; see `.env.examp
 > budget is checked *after* a job gets its slot, so it sees every episode that finished
 > while it waited.
 
+> [!IMPORTANT]
+> **pass^k, estimated from all n trials.** For a task with n verdicts and c successes,
+> pass^k = C(c, k) / C(n, k): the share of all k-sized subsets of its trials that are all
+> successes. The run's pass^k is the mean over tasks. With 3 of 4 solved: pass^1 = 0.75,
+> pass^2 = 0.5, pass^3 = 0.25, pass^4 = 0. This is τ-bench's estimator; "did the first k
+> trials all pass" would use less of the data and be noisier. pass^1 is the mean per-task
+> success rate.
+
+- **Which episodes count where (scorers):** success and pass^k use only episodes with a
+  verdict. Tokens and cost add up all episodes, errors included (the spend happened).
+  Latency uses only verdicts: an error's time is mostly the timeout that ended it.
 - **Fail-closed cost cap:** an unknown cost stops the run, unless it's a crashed episode's
   lost cost (counted as 0). See ADR 0004.
 - **Trial-major order:** all tasks once, then all again, so a run stopped by the budget
@@ -103,9 +115,19 @@ come from `.env` (`DATABASE_URL`, `TAU2_DATA_DIR`, `OLLAMA_URL`; see `.env.examp
 > change an existing table with a migration, or `make db-down` and delete the `pgdata`
 > volume in development.
 
+> [!WARNING]
+> **A task with fewer than k verdicts is left out of pass^k**, not counted as a failure.
+> If errors leave some tasks short, pass^k is over fewer tasks than pass^1; compare the
+> `errors` count before comparing two runs' pass^k.
+
+> [!WARNING]
+> **Task success (pooled) and pass^1 (mean per task) differ when errors are uneven.** With
+> every task at the same number of verdicts they are equal.
+
 ## How to observe and test it
 
-- `make test`: runner, τ²-adapter and memory-store tests, no Docker or data needed.
+- The CLI prints a `scores:` block at the end of every run (`format_scores`).
+- `make test`: scorers, runner, τ²-adapter and memory-store tests, no Docker or data needed.
 - `make db-up && make test-db`: the Postgres store round trip against the real database.
 - Watch a run: `docker compose exec postgres psql -U opsdesk -c "SELECT run_id, status,
   cost_usd FROM eval_run ORDER BY started_at DESC LIMIT 5"`; then episodes by

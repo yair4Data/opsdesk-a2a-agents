@@ -42,3 +42,10 @@ def test_defaults_are_the_adr_0001_model_and_the_section_10_cap() -> None:
     args = parse_args(["--tasks", "0,1"])
     assert args.model == "ollama_chat/qwen3.8:27b-q4_K_M"
     assert (args.trials, args.concurrency, args.cost_cap, args.seed) == (1, 1, 2.0, 300)
+
+
+def test_scores_print_with_unknown_values() -> None:
+    from agent_evals.core.scorers import score
+
+    text = run_eval.format_scores(score([]))
+    assert "pass^k=n/a" in text and "cost=$0.0000" in text and "p50=n/a" in text

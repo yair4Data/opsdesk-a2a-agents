@@ -15,6 +15,7 @@ import subprocess
 from pathlib import Path
 
 import httpx
+from agent_evals.core.scorers import Scores, score
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_MODEL = "ollama_chat/qwen3.8:27b-q4_K_M"  # ADR 0001: every role, every scored run
@@ -150,3 +151,19 @@ def main(argv: list[str] | None = None) -> None:
             f"{(e.latency_ms or 0) / 60000:.1f} min retries={e.reply_retries}"
             + (f"  [{e.error}]" if e.error else "")
         )
+    print(format_scores(score(summary.episodes)))
+
+
+def format_scores(s: Scores) -> str:
+    def num(x: float | None, fmt: str) -> str:
+        return "n/a" if x is None else format(x, fmt)
+
+    pass_hat = "  ".join(f"pass^{k}={p:.3f}" for k, p in s.pass_hat_k.items()) or "pass^k=n/a"
+    return (
+        f"scores: success {s.successes}/{s.episodes - s.errors} "
+        f"({num(s.success_rate, '.1%')})  {pass_hat}  errors={s.errors}\n"
+        f"  tokens in={s.tokens_in} out={s.tokens_out}  cost=${num(s.cost_usd, '.4f')} "
+        f"per success=${num(s.cost_per_success_usd, '.4f')}\n"
+        f"  latency p50={num(s.latency_p50_ms and s.latency_p50_ms / 60000, '.1f')} min "
+        f"p95={num(s.latency_p95_ms and s.latency_p95_ms / 60000, '.1f')} min"
+    )
