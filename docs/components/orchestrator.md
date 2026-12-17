@@ -7,6 +7,7 @@ its τ²-bench adapter. Phase 3 adds the router, specialists and A2A calls here.
 |---|---|
 | [`baseline.py`](../../apps/orchestrator/src/orchestrator/baseline.py) | The turn graph and `BaselineAgent`. No τ² imports. |
 | [`tau2_agent.py`](../../apps/orchestrator/src/orchestrator/tau2_agent.py) | `Tau2BaselineAgent` (a τ² `HalfDuplexAgent`), the agent factory, `register()`. |
+| [`run_eval.py`](../../apps/orchestrator/src/orchestrator/run_eval.py) | `opsdesk-eval` / `make eval`: wires this agent into [agent-evals](agent-evals.md). |
 
 Design record: [ADR 0003](../adr/0003-baseline-agent-design.md), building on
 [ADR 0002](../adr/0002-tau2-integration.md).

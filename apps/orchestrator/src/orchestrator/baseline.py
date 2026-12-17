@@ -321,9 +321,9 @@ class BaselineAgent:
             initial, {"recursion_limit": self.config.max_attempts + 1}
         )
         if not final["valid"]:
-            # Every attempt failed. Raising (rather than sending a filler text) makes τ²
-            # end the episode as an agent error, which the eval runner reports separately
-            # from failed tasks (ADR 0003).
+            # Every attempt failed. Raising (rather than sending a filler text) ends the
+            # episode: the exception propagates out of τ²'s run_simulation, and the eval
+            # runner records an ERROR episode, reported apart from failed tasks (ADR 0003).
             raise EmptyReplyError(
                 f"no valid reply after {final['attempts']} attempts: {final['problems']}"
             )

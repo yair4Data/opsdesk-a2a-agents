@@ -32,7 +32,9 @@ either text or tool calls. τ² runs the tools itself. Three questions came up w
   retried. The retry call adds a one-off user message naming the problem; that message
   isn't kept in the history. Text sent together with tool calls is dropped and the calls
   kept, because τ² rejects a message that has both. If no attempt gives a valid reply, the
-  agent raises `EmptyReplyError`; τ² then ends the episode as an agent error. Attempts,
+  agent raises `EmptyReplyError`. The exception propagates out of τ²'s `run_simulation`
+  and the eval runner records the episode as an error (corrected 2026-12-17: an earlier
+  version said τ² ends it as an agent error; τ² only catches its own `AgentError`). Attempts,
   retries and the rejection reasons go on each message's `raw_data`, so the eval runner can
   sum retries per episode.
 

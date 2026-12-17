@@ -1,0 +1,20 @@
+# Local services for development, before the kind cluster (phase 2).
+# Credentials come from .env (git-ignored); see .env.example.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: opsdesk
+      POSTGRES_DB: opsdesk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"  # localhost only
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U opsdesk -d opsdesk"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  pgdata:

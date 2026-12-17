@@ -1,7 +1,10 @@
 [importlinter]
+# Also graph third-party imports, so contracts can forbid tau2, psycopg...
+include_external_packages = True
 # Every workspace member's top-level module goes here, or its imports go unchecked.
 root_packages =
     opsdesk_contracts
+    agent_evals
     domain_service
     orchestrator
 
@@ -10,6 +13,27 @@ name = Reusable packages never import apps
 type = forbidden
 source_modules =
     opsdesk_contracts
+    agent_evals
 forbidden_modules =
     domain_service
     orchestrator
+
+[importlinter:contract:agent-evals-core-is-framework-free]
+name = agent_evals.core imports no benchmark, agent framework or database driver
+type = forbidden
+source_modules =
+    agent_evals.core
+forbidden_modules =
+    tau2
+    langgraph
+    psycopg
+    litellm
+    agent_evals.adapters
+
+[importlinter:contract:contracts-depend-on-pydantic-only]
+name = opsdesk_contracts imports no other workspace member
+type = forbidden
+source_modules =
+    opsdesk_contracts
+forbidden_modules =
+    agent_evals
