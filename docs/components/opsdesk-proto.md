@@ -79,5 +79,4 @@ scope, generated code committed in its own package.
 - `make proto`: lint and regenerate. `buf breaking --against '.git#branch=main'`: check a
   change locally before CI does.
 - `uv run pytest apps/domain_service`: the drift test.
-- Once the service runs (next item), `grpcurl -plaintext localhost:<port> list` shows the
-  services through server reflection.
+- Calling the running service by hand with `grpcurl`: see [domain-service](domain-service.md).

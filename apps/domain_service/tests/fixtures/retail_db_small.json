@@ -1,0 +1,519 @@
+{
+  "products": {
+    "4794339885": {
+      "name": "Office Chair",
+      "product_id": "4794339885",
+      "variants": {
+        "1793929609": {
+          "item_id": "1793929609",
+          "options": {
+            "material": "fabric",
+            "color": "black",
+            "armrest": "none",
+            "backrest height": "high-back"
+          },
+          "available": true,
+          "price": 514.34
+        },
+        "4274709903": {
+          "item_id": "4274709903",
+          "options": {
+            "material": "mesh",
+            "color": "red",
+            "armrest": "none",
+            "backrest height": "standard"
+          },
+          "available": true,
+          "price": 544.29
+        },
+        "8426249116": {
+          "item_id": "8426249116",
+          "options": {
+            "material": "fabric",
+            "color": "black",
+            "armrest": "fixed",
+            "backrest height": "standard"
+          },
+          "available": true,
+          "price": 488.81
+        },
+        "1071497737": {
+          "item_id": "1071497737",
+          "options": {
+            "material": "leather",
+            "color": "gray",
+            "armrest": "fixed",
+            "backrest height": "high-back"
+          },
+          "available": true,
+          "price": 483.95
+        },
+        "4168944673": {
+          "item_id": "4168944673",
+          "options": {
+            "material": "leather",
+            "color": "blue",
+            "armrest": "none",
+            "backrest height": "standard"
+          },
+          "available": true,
+          "price": 471.82
+        },
+        "3704016729": {
+          "item_id": "3704016729",
+          "options": {
+            "material": "mesh",
+            "color": "blue",
+            "armrest": "fixed",
+            "backrest height": "standard"
+          },
+          "available": true,
+          "price": 487.67
+        },
+        "8069050545": {
+          "item_id": "8069050545",
+          "options": {
+            "material": "leather",
+            "color": "blue",
+            "armrest": "none",
+            "backrest height": "high-back"
+          },
+          "available": true,
+          "price": 499.28
+        },
+        "8323284863": {
+          "item_id": "8323284863",
+          "options": {
+            "material": "fabric",
+            "color": "blue",
+            "armrest": "adjustable",
+            "backrest height": "standard"
+          },
+          "available": true,
+          "price": 511.24
+        },
+        "3609437808": {
+          "item_id": "3609437808",
+          "options": {
+            "material": "leather",
+            "color": "red",
+            "armrest": "none",
+            "backrest height": "high-back"
+          },
+          "available": false,
+          "price": 466.44
+        },
+        "4648362606": {
+          "item_id": "4648362606",
+          "options": {
+            "material": "leather",
+            "color": "black",
+            "armrest": "adjustable",
+            "backrest height": "high-back"
+          },
+          "available": true,
+          "price": 503.76
+        },
+        "2386562819": {
+          "item_id": "2386562819",
+          "options": {
+            "material": "mesh",
+            "color": "gray",
+            "armrest": "fixed",
+            "backrest height": "high-back"
+          },
+          "available": true,
+          "price": 508.21
+        },
+        "3915604618": {
+          "item_id": "3915604618",
+          "options": {
+            "material": "leather",
+            "color": "blue",
+            "armrest": "fixed",
+            "backrest height": "standard"
+          },
+          "available": true,
+          "price": 487.6
+        },
+        "9459890810": {
+          "item_id": "9459890810",
+          "options": {
+            "material": "fabric",
+            "color": "gray",
+            "armrest": "none",
+            "backrest height": "high-back"
+          },
+          "available": true,
+          "price": 510.1
+        }
+      }
+    },
+    "9924732112": {
+      "name": "Wireless Earbuds",
+      "product_id": "9924732112",
+      "variants": {
+        "9580569596": {
+          "item_id": "9580569596",
+          "options": {
+            "color": "black",
+            "battery life": "4 hours",
+            "water resistance": "IPX7"
+          },
+          "available": true,
+          "price": 257.38
+        },
+        "2499294441": {
+          "item_id": "2499294441",
+          "options": {
+            "color": "black",
+            "battery life": "8 hours",
+            "water resistance": "IPX7"
+          },
+          "available": false,
+          "price": 258.36
+        },
+        "1646531091": {
+          "item_id": "1646531091",
+          "options": {
+            "color": "blue",
+            "battery life": "6 hours",
+            "water resistance": "IPX4"
+          },
+          "available": true,
+          "price": 232.49
+        },
+        "8555936349": {
+          "item_id": "8555936349",
+          "options": {
+            "color": "blue",
+            "battery life": "8 hours",
+            "water resistance": "IPX4"
+          },
+          "available": true,
+          "price": 226.49
+        },
+        "5565631513": {
+          "item_id": "5565631513",
+          "options": {
+            "color": "black",
+            "battery life": "6 hours",
+            "water resistance": "IPX7"
+          },
+          "available": false,
+          "price": 267.9
+        },
+        "6077640618": {
+          "item_id": "6077640618",
+          "options": {
+            "color": "blue",
+            "battery life": "8 hours",
+            "water resistance": "not resistant"
+          },
+          "available": true,
+          "price": 242.92
+        },
+        "9270970345": {
+          "item_id": "9270970345",
+          "options": {
+            "color": "black",
+            "battery life": "6 hours",
+            "water resistance": "not resistant"
+          },
+          "available": false,
+          "price": 259.03
+        },
+        "4063058357": {
+          "item_id": "4063058357",
+          "options": {
+            "color": "black",
+            "battery life": "4 hours",
+            "water resistance": "not resistant"
+          },
+          "available": true,
+          "price": 243.34
+        },
+        "3694871183": {
+          "item_id": "3694871183",
+          "options": {
+            "color": "white",
+            "battery life": "8 hours",
+            "water resistance": "IPX4"
+          },
+          "available": false,
+          "price": 256.67
+        },
+        "6452271382": {
+          "item_id": "6452271382",
+          "options": {
+            "color": "blue",
+            "battery life": "4 hours",
+            "water resistance": "IPX4"
+          },
+          "available": true,
+          "price": 258.84
+        },
+        "2052249669": {
+          "item_id": "2052249669",
+          "options": {
+            "color": "white",
+            "battery life": "4 hours",
+            "water resistance": "not resistant"
+          },
+          "available": true,
+          "price": 237.14
+        },
+        "2757705742": {
+          "item_id": "2757705742",
+          "options": {
+            "color": "blue",
+            "battery life": "4 hours",
+            "water resistance": "IPX7"
+          },
+          "available": false,
+          "price": 258.97
+        }
+      }
+    },
+    "6679515468": {
+      "name": "Garden Hose",
+      "product_id": "6679515468",
+      "variants": {
+        "5753502325": {
+          "item_id": "5753502325",
+          "options": {
+            "length": "25ft",
+            "material": "rubber",
+            "color": "green"
+          },
+          "available": false,
+          "price": 96.35
+        },
+        "8249784860": {
+          "item_id": "8249784860",
+          "options": {
+            "length": "50ft",
+            "material": "vinyl",
+            "color": "green"
+          },
+          "available": false,
+          "price": 96.42
+        },
+        "8481719475": {
+          "item_id": "8481719475",
+          "options": {
+            "length": "100ft",
+            "material": "latex",
+            "color": "blue"
+          },
+          "available": true,
+          "price": 98.61
+        },
+        "9829827210": {
+          "item_id": "9829827210",
+          "options": {
+            "length": "25ft",
+            "material": "vinyl",
+            "color": "blue"
+          },
+          "available": true,
+          "price": 90.43
+        },
+        "1518544029": {
+          "item_id": "1518544029",
+          "options": {
+            "length": "100ft",
+            "material": "rubber",
+            "color": "black"
+          },
+          "available": false,
+          "price": 95.39
+        },
+        "3369928769": {
+          "item_id": "3369928769",
+          "options": {
+            "length": "25ft",
+            "material": "vinyl",
+            "color": "green"
+          },
+          "available": true,
+          "price": 97.35
+        },
+        "4024196380": {
+          "item_id": "4024196380",
+          "options": {
+            "length": "50ft",
+            "material": "latex",
+            "color": "black"
+          },
+          "available": true,
+          "price": 102.9
+        },
+        "4764314102": {
+          "item_id": "4764314102",
+          "options": {
+            "length": "50ft",
+            "material": "rubber",
+            "color": "green"
+          },
+          "available": false,
+          "price": 96.51
+        },
+        "3230708338": {
+          "item_id": "3230708338",
+          "options": {
+            "length": "25ft",
+            "material": "latex",
+            "color": "green"
+          },
+          "available": true,
+          "price": 99.51
+        },
+        "5206946487": {
+          "item_id": "5206946487",
+          "options": {
+            "length": "50ft",
+            "material": "vinyl",
+            "color": "black"
+          },
+          "available": true,
+          "price": 95.08
+        }
+      }
+    }
+  },
+  "users": {
+    "ivan_santos_6635": {
+      "user_id": "ivan_santos_6635",
+      "name": {
+        "first_name": "Ivan",
+        "last_name": "Santos"
+      },
+      "address": {
+        "address1": "477 Park Avenue",
+        "address2": "Suite 558",
+        "city": "Dallas",
+        "country": "USA",
+        "state": "TX",
+        "zip": "75277"
+      },
+      "email": "ivan.santos3158@example.com",
+      "payment_methods": {
+        "paypal_6151711": {
+          "source": "paypal",
+          "id": "paypal_6151711"
+        }
+      },
+      "orders": [
+        "#W6893533",
+        "#W8770097"
+      ]
+    }
+  },
+  "orders": {
+    "#W6893533": {
+      "order_id": "#W6893533",
+      "user_id": "ivan_santos_6635",
+      "address": {
+        "address1": "207 Willow Lane",
+        "address2": "Suite 423",
+        "city": "Austin",
+        "country": "USA",
+        "state": "TX",
+        "zip": "78798"
+      },
+      "items": [
+        {
+          "name": "Garden Hose",
+          "product_id": "6679515468",
+          "item_id": "5206946487",
+          "price": 95.08,
+          "options": {
+            "length": "50ft",
+            "material": "vinyl",
+            "color": "black"
+          }
+        },
+        {
+          "name": "Wireless Earbuds",
+          "product_id": "9924732112",
+          "item_id": "1646531091",
+          "price": 232.49,
+          "options": {
+            "color": "blue",
+            "battery life": "6 hours",
+            "water resistance": "IPX4"
+          }
+        }
+      ],
+      "status": "delivered",
+      "fulfillments": [
+        {
+          "tracking_id": [
+            "262530041486"
+          ],
+          "item_ids": [
+            "5206946487",
+            "1646531091"
+          ]
+        }
+      ],
+      "payment_history": [
+        {
+          "transaction_type": "payment",
+          "amount": 327.57,
+          "payment_method_id": "paypal_6151711"
+        }
+      ],
+      "cancel_reason": null,
+      "exchange_items": null,
+      "exchange_new_items": null,
+      "exchange_payment_method_id": null,
+      "exchange_price_difference": null,
+      "return_items": null,
+      "return_payment_method_id": null
+    },
+    "#W8770097": {
+      "order_id": "#W8770097",
+      "user_id": "ivan_santos_6635",
+      "address": {
+        "address1": "477 Park Avenue",
+        "address2": "Suite 558",
+        "city": "Dallas",
+        "country": "USA",
+        "state": "TX",
+        "zip": "75277"
+      },
+      "items": [
+        {
+          "name": "Office Chair",
+          "product_id": "4794339885",
+          "item_id": "4274709903",
+          "price": 544.29,
+          "options": {
+            "material": "mesh",
+            "color": "red",
+            "armrest": "none",
+            "backrest height": "standard"
+          }
+        }
+      ],
+      "status": "pending",
+      "fulfillments": [],
+      "payment_history": [
+        {
+          "transaction_type": "payment",
+          "amount": 544.29,
+          "payment_method_id": "paypal_6151711"
+        }
+      ],
+      "cancel_reason": null,
+      "exchange_items": null,
+      "exchange_new_items": null,
+      "exchange_payment_method_id": null,
+      "exchange_price_difference": null,
+      "return_items": null,
+      "return_payment_method_id": null
+    }
+  }
+}

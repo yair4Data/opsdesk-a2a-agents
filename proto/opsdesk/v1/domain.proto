@@ -8,7 +8,10 @@
 // - Every request names its `episode_id`: the service keeps one isolated copy of the
 //   retail database per episode, so concurrent episodes never see each other's writes.
 // - A tool that fails its own checks (unknown order, non-pending order...) returns a
-//   non-OK status whose message is τ²'s error text (the part after "Error: ").
+//   non-OK status whose message is τ²'s error text (the part after "Error: "), and
+//   the trailing metadata `opsdesk-tool-error: true`. Failures without it (no deadline,
+//   unknown episode) are infrastructure errors, not tool results (ADR 0006).
+// - Every call must carry a deadline; one without gets INVALID_ARGUMENT.
 //
 // Field numbers are part of the wire format: never reuse or renumber one. To drop a
 // field, delete it and add its number (and name) to a `reserved` line.
