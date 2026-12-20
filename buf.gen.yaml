@@ -1,0 +1,12 @@
+# `make proto` runs this. Remote plugins run on the Buf Schema Registry, so nothing but
+# buf needs installing. Keep each plugin's version in step with the runtime pinned in
+# packages/opsdesk-proto/pyproject.toml: the protobuf runtime must be at least as new as
+# the code generator (python plugin v37.0 needs protobuf runtime >= 7.37.0).
+version: v2
+plugins:
+  - remote: buf.build/protocolbuffers/python:v37.0
+    out: packages/opsdesk-proto/src
+  - remote: buf.build/protocolbuffers/pyi:v37.0
+    out: packages/opsdesk-proto/src
+  - remote: buf.build/grpc/python:v1.86.1
+    out: packages/opsdesk-proto/src

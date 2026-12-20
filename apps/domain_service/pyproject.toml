@@ -3,10 +3,17 @@ name = "domain-service"
 version = "0.1.0"
 description = "gRPC service wrapping the tau2-bench domain state and tools (built in phase 2)."
 requires-python = ">=3.13"
-dependencies = ["opsdesk-contracts"]
+dependencies = [
+    "audioop-lts>=0.2.1",
+    "opsdesk-contracts",
+    "opsdesk-proto",
+    "tau2",
+]
 
 [tool.uv.sources]
 opsdesk-contracts = { workspace = true }
+opsdesk-proto = { workspace = true }
+tau2 = { git = "https://github.com/sierra-research/tau2-bench", rev = "v2.0.0" }
 
 [build-system]
 requires = ["uv_build>=0.13.15,<0.14.0"]

@@ -1,4 +1,4 @@
-.PHONY: install lint test test-db db-up db-down eval up down eval-smoke eval-full load-test chaos
+.PHONY: install lint test proto test-db db-up db-down eval up down eval-smoke eval-full load-test chaos
 
 install: ## Install every workspace member + dev tools, and the git hooks
 	uv sync --all-packages
@@ -9,6 +9,10 @@ lint: ## Lint, format check, strict types, block boundaries
 	uv run ruff format --check .
 	uv run mypy
 	uv run lint-imports
+
+proto: ## Lint proto/ and regenerate packages/opsdesk-proto (commit the result)
+	buf lint
+	buf generate
 
 test: ## Unit tests with coverage (no Docker, no API keys)
 	uv run pytest --cov=packages --cov=apps --cov-report=term-missing

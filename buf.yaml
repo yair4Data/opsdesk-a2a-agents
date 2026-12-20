@@ -1,0 +1,10 @@
+# buf workspace: the protobuf sources live under proto/ (one module).
+version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+breaking:
+  use:
+    - FILE
