@@ -1,0 +1,230 @@
+// The domain service contract: τ²-bench retail state and tools behind gRPC.
+//
+// Design (ADR 0005):
+// - Requests are typed: one message per RPC, one field per tool argument.
+// - Responses carry τ²'s own serialized tool output in `result_json`, unchanged.
+//   τ² scores an episode by replaying every tool call and requiring each result to
+//   equal the recorded one exactly, so the bytes must be τ²'s, not a re-encoding.
+// - Every request names its `episode_id`: the service keeps one isolated copy of the
+//   retail database per episode, so concurrent episodes never see each other's writes.
+// - A tool that fails its own checks (unknown order, non-pending order...) returns a
+//   non-OK status whose message is τ²'s error text (the part after "Error: ").
+//
+// Field numbers are part of the wire format: never reuse or renumber one. To drop a
+// field, delete it and add its number (and name) to a `reserved` line.
+syntax = "proto3";
+
+package opsdesk.v1;
+
+// Episode lifecycle: create and drop the per-episode copy of the retail database.
+service EpisodeService {
+  // Load a fresh copy of the retail database for a new episode.
+  // ALREADY_EXISTS if the episode is already started.
+  rpc StartEpisode(StartEpisodeRequest) returns (StartEpisodeResponse);
+  // Drop an episode's database. Ending an unknown episode is not an error.
+  rpc EndEpisode(EndEpisodeRequest) returns (EndEpisodeResponse);
+}
+
+// Customer accounts: look users up and change their profile.
+service AccountService {
+  rpc FindUserIdByEmail(FindUserIdByEmailRequest) returns (FindUserIdByEmailResponse);
+  rpc FindUserIdByNameZip(FindUserIdByNameZipRequest) returns (FindUserIdByNameZipResponse);
+  rpc GetUserDetails(GetUserDetailsRequest) returns (GetUserDetailsResponse);
+  rpc ModifyUserAddress(ModifyUserAddressRequest) returns (ModifyUserAddressResponse);
+}
+
+// Orders and the product catalog: reads, and writes that change items or shipping.
+service OrderService {
+  rpc GetOrderDetails(GetOrderDetailsRequest) returns (GetOrderDetailsResponse);
+  rpc GetProductDetails(GetProductDetailsRequest) returns (GetProductDetailsResponse);
+  rpc GetItemDetails(GetItemDetailsRequest) returns (GetItemDetailsResponse);
+  rpc ListAllProductTypes(ListAllProductTypesRequest) returns (ListAllProductTypesResponse);
+  rpc ModifyPendingOrderAddress(ModifyPendingOrderAddressRequest) returns (ModifyPendingOrderAddressResponse);
+  rpc ModifyPendingOrderItems(ModifyPendingOrderItemsRequest) returns (ModifyPendingOrderItemsResponse);
+  rpc ExchangeDeliveredOrderItems(ExchangeDeliveredOrderItemsRequest) returns (ExchangeDeliveredOrderItemsResponse);
+}
+
+// Money movement whose main purpose is payment: refunds and payment-method changes.
+// Kept apart so a separate scope (billing:refund) can guard it.
+service BillingService {
+  // Cancel a pending order and refund every payment on it.
+  rpc CancelPendingOrder(CancelPendingOrderRequest) returns (CancelPendingOrderResponse);
+  // Request a return of delivered items; the refund goes to payment_method_id.
+  rpc ReturnDeliveredOrderItems(ReturnDeliveredOrderItemsRequest) returns (ReturnDeliveredOrderItemsResponse);
+  rpc ModifyPendingOrderPayment(ModifyPendingOrderPaymentRequest) returns (ModifyPendingOrderPaymentResponse);
+}
+
+// A postal address, as τ²'s UserAddress.
+message Address {
+  string address1 = 1;
+  // May be empty.
+  string address2 = 2;
+  string city = 3;
+  string state = 4;
+  string country = 5;
+  string zip = 6;
+}
+
+// --- EpisodeService ---
+
+message StartEpisodeRequest {
+  string episode_id = 1;
+}
+
+message StartEpisodeResponse {}
+
+message EndEpisodeRequest {
+  string episode_id = 1;
+}
+
+message EndEpisodeResponse {}
+
+// --- AccountService ---
+
+message FindUserIdByEmailRequest {
+  string episode_id = 1;
+  string email = 2;
+}
+
+message FindUserIdByEmailResponse {
+  // τ²'s tool output, unchanged (ADR 0005).
+  string result_json = 1;
+}
+
+message FindUserIdByNameZipRequest {
+  string episode_id = 1;
+  string first_name = 2;
+  string last_name = 3;
+  string zip = 4;
+}
+
+message FindUserIdByNameZipResponse {
+  string result_json = 1;
+}
+
+message GetUserDetailsRequest {
+  string episode_id = 1;
+  string user_id = 2;
+}
+
+message GetUserDetailsResponse {
+  string result_json = 1;
+}
+
+message ModifyUserAddressRequest {
+  string episode_id = 1;
+  string user_id = 2;
+  Address address = 3;
+}
+
+message ModifyUserAddressResponse {
+  string result_json = 1;
+}
+
+// --- OrderService ---
+
+message GetOrderDetailsRequest {
+  string episode_id = 1;
+  // Starts with '#', such as '#W0000000'.
+  string order_id = 2;
+}
+
+message GetOrderDetailsResponse {
+  string result_json = 1;
+}
+
+message GetProductDetailsRequest {
+  string episode_id = 1;
+  string product_id = 2;
+}
+
+message GetProductDetailsResponse {
+  string result_json = 1;
+}
+
+message GetItemDetailsRequest {
+  string episode_id = 1;
+  string item_id = 2;
+}
+
+message GetItemDetailsResponse {
+  string result_json = 1;
+}
+
+message ListAllProductTypesRequest {
+  string episode_id = 1;
+}
+
+message ListAllProductTypesResponse {
+  string result_json = 1;
+}
+
+message ModifyPendingOrderAddressRequest {
+  string episode_id = 1;
+  string order_id = 2;
+  Address address = 3;
+}
+
+message ModifyPendingOrderAddressResponse {
+  string result_json = 1;
+}
+
+message ModifyPendingOrderItemsRequest {
+  string episode_id = 1;
+  string order_id = 2;
+  // May repeat an id; matched by position with new_item_ids.
+  repeated string item_ids = 3;
+  repeated string new_item_ids = 4;
+  // Pays or receives the price difference.
+  string payment_method_id = 5;
+}
+
+message ModifyPendingOrderItemsResponse {
+  string result_json = 1;
+}
+
+message ExchangeDeliveredOrderItemsRequest {
+  string episode_id = 1;
+  string order_id = 2;
+  repeated string item_ids = 3;
+  repeated string new_item_ids = 4;
+  string payment_method_id = 5;
+}
+
+message ExchangeDeliveredOrderItemsResponse {
+  string result_json = 1;
+}
+
+// --- BillingService ---
+
+message CancelPendingOrderRequest {
+  string episode_id = 1;
+  string order_id = 2;
+  // 'no longer needed' or 'ordered by mistake'; τ² rejects anything else.
+  string reason = 3;
+}
+
+message CancelPendingOrderResponse {
+  string result_json = 1;
+}
+
+message ReturnDeliveredOrderItemsRequest {
+  string episode_id = 1;
+  string order_id = 2;
+  repeated string item_ids = 3;
+  string payment_method_id = 4;
+}
+
+message ReturnDeliveredOrderItemsResponse {
+  string result_json = 1;
+}
+
+message ModifyPendingOrderPaymentRequest {
+  string episode_id = 1;
+  string order_id = 2;
+  string payment_method_id = 3;
+}
+
+message ModifyPendingOrderPaymentResponse {
+  string result_json = 1;
+}

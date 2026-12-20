@@ -4,6 +4,7 @@ include_external_packages = True
 # Every workspace member's top-level module goes here, or its imports go unchecked.
 root_packages =
     opsdesk_contracts
+    opsdesk
     agent_evals
     domain_service
     orchestrator
@@ -13,6 +14,7 @@ name = Reusable packages never import apps
 type = forbidden
 source_modules =
     opsdesk_contracts
+    opsdesk
     agent_evals
 forbidden_modules =
     domain_service
@@ -36,4 +38,13 @@ type = forbidden
 source_modules =
     opsdesk_contracts
 forbidden_modules =
+    agent_evals
+
+[importlinter:contract:proto-is-generated-code-only]
+name = opsdesk (generated gRPC stubs) imports no other workspace member
+type = forbidden
+source_modules =
+    opsdesk
+forbidden_modules =
+    opsdesk_contracts
     agent_evals

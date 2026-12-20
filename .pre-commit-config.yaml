@@ -39,3 +39,9 @@ repos:
         language: system
         types: [python]
         pass_filenames: false
+      - id: buf-lint
+        name: buf lint (proto/)
+        entry: buf lint
+        language: system
+        types: [proto]
+        pass_filenames: false

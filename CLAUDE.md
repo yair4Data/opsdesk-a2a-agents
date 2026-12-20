@@ -10,7 +10,8 @@ gRPC, guardrails, trajectory evals on τ²-bench).
   Postgres, τ²-bench, Keycloak) lives in its `adapters/`. Configuration arrives as a
   Pydantic Settings object passed in at construction.
 - `apps/*`: domain wiring, mostly config and glue. A packages module never imports an app.
-- `opsdesk-contracts` is the only package other blocks share.
+- `opsdesk-contracts` and `opsdesk-proto` (buf-generated gRPC stubs, ADR 0005) are the only
+  packages other blocks share.
 - Rule of two: write the first version directly; extract an interface once a second
   implementation or a test fake needs it.
 - New workspace member: add its top-level module to `root_packages` in `.importlinter`,
