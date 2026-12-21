@@ -666,16 +666,22 @@ version = "0.1.0"
 source = { editable = "apps/domain_service" }
 dependencies = [
     { name = "audioop-lts" },
+    { name = "grpcio-health-checking" },
+    { name = "grpcio-reflection" },
     { name = "opsdesk-contracts" },
     { name = "opsdesk-proto" },
+    { name = "pydantic-settings" },
     { name = "tau2" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "audioop-lts", specifier = ">=0.2.1" },
+    { name = "grpcio-health-checking", specifier = ">=1.86.1" },
+    { name = "grpcio-reflection", specifier = ">=1.86.1" },
     { name = "opsdesk-contracts", editable = "packages/opsdesk-contracts" },
     { name = "opsdesk-proto", editable = "packages/opsdesk-proto" },
+    { name = "pydantic-settings", specifier = ">=2.10" },
     { name = "tau2", git = "https://github.com/sierra-research/tau2-bench?rev=v2.0.0" },
 ]
 
@@ -926,6 +932,32 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/ac/3a/3b26ca9e1b35d920b8c05c001b206f1328b24867967af7b9c08eb6281f43/grpcio-1.86.1-cp315-cp315-musllinux_1_2_x86_64.whl", hash = "sha256:8c191200b485985436b4d39b1ad4ded8eec2174ffebac8546b61808525b43864", size = 8348506, upload-time = "2026-12-14T19:07:32.375Z" },
     { url = "https://files.pythonhosted.org/packages/32/d0/e9532448da629bcdf71875a9754b4a7438debc88279dc5425ebc7fa47ee8/grpcio-1.86.1-cp315-cp315-win32.whl", hash = "sha256:1920f3636cc3f73bb6ccbc5e13d0258ee32f589cd883a82c8312ebee3d04d49e", size = 4634202, upload-time = "2026-12-14T19:07:34.443Z" },
     { url = "https://files.pythonhosted.org/packages/60/49/c6df86d370cafd7ba4574eec30e9ae68181de31f7a1a6770aad389158a84/grpcio-1.86.1-cp315-cp315-win_amd64.whl", hash = "sha256:bc7fb2ad8b52f29d246da6b3029fd5f578721cf582fe09b794294fc069a01e33", size = 5520870, upload-time = "2026-12-14T19:07:36.583Z" },
+]
+
+[[package]]
+name = "grpcio-health-checking"
+version = "1.86.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "grpcio" },
+    { name = "protobuf" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f7/94/0d25791c7323f9d86ac35da1b986b46316f85fa98c07204cefef16627c65/grpcio_health_checking-1.86.1.tar.gz", hash = "sha256:f7eec6c3ad97cf43c6bd08b610e0e33e12c7d9c500a0372a841aceb6f1f5c7b9", size = 18152, upload-time = "2026-12-14T19:11:43.069Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d6/2e/2aa595dcb24310b64969ec449f20251fe7fb2792126932466b3daf30a30c/grpcio_health_checking-1.86.1-py3-none-any.whl", hash = "sha256:7a84c2fb81365cfc128085499b7195f0c10a07fe757d8bc8e51cae40e4782fad", size = 20014, upload-time = "2026-12-14T19:10:24.152Z" },
+]
+
+[[package]]
+name = "grpcio-reflection"
+version = "1.86.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "grpcio" },
+    { name = "protobuf" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/cd/1a/85a866f3ec3459f5e0d203f96e802916a1dc8787fa3088ccba2b6c43b902/grpcio_reflection-1.86.1.tar.gz", hash = "sha256:c29a0ef4531107241239d4c903bb2ec2046b63963802c917ed603cf3f431a3b8", size = 19450, upload-time = "2026-12-14T19:11:47.885Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/15/2d/9db289d59c6ccf7e2532f815412810296cbc7f96599e3d31ae1a20bd1ca6/grpcio_reflection-1.86.1-py3-none-any.whl", hash = "sha256:c698845d883fed3daf767425a59e27bb97f118f69780749ddf4a1f98aa0b8934", size = 22989, upload-time = "2026-12-14T19:11:33.79Z" },
 ]
 
 [[package]]

@@ -5,10 +5,16 @@ description = "gRPC service wrapping the tau2-bench domain state and tools (buil
 requires-python = ">=3.13"
 dependencies = [
     "audioop-lts>=0.2.1",
+    "grpcio-health-checking>=1.86.1",
+    "grpcio-reflection>=1.86.1",
     "opsdesk-contracts",
     "opsdesk-proto",
+    "pydantic-settings>=2.10",
     "tau2",
 ]
+
+[project.scripts]
+domain-service = "domain_service.server:main"
 
 [tool.uv.sources]
 opsdesk-contracts = { workspace = true }
