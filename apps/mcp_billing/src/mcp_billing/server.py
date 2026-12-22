@@ -1,0 +1,52 @@
+"""Wiring: which domain services this server exposes. The rest is mcp-server-kit."""
+
+import asyncio
+from importlib.metadata import version
+from pathlib import Path
+
+import grpc
+from grpc_health.v1 import health_pb2, health_pb2_grpc
+from mcp_server_kit import McpServerSettings, build_app, load_tools, serve
+from mcp_server_kit.adapters.grpc_backend import GrpcToolBackend
+from opsdesk.v1 import domain_pb2
+from pydantic_settings import SettingsConfigDict
+from starlette.applications import Starlette
+
+SERVICES = [domain_pb2.DESCRIPTOR.services_by_name[n] for n in ("BillingService",)]
+TOOLS_FILE = Path(__file__).with_name("tools.json")
+
+
+class Settings(McpServerSettings):
+    """From the environment (MCP_BILLING_*)."""
+
+    model_config = SettingsConfigDict(env_prefix="MCP_BILLING_", env_ignore_empty=True)
+
+    port: int = 8002
+    domain_target: str = "localhost:50051"
+    deadline_seconds: float = 5.0
+
+
+def create_app(settings: Settings) -> Starlette:
+    """Call inside the event loop that will serve: a grpc.aio channel belongs to one loop."""
+    channel = grpc.aio.insecure_channel(settings.domain_target)
+    check = health_pb2_grpc.HealthStub(channel).Check
+
+    async def ready() -> bool:
+        try:
+            reply = await check(health_pb2.HealthCheckRequest(), timeout=1.0)
+        except grpc.aio.AioRpcError:
+            return False
+        return bool(reply.status == health_pb2.HealthCheckResponse.SERVING)
+
+    backend = GrpcToolBackend(channel, SERVICES, settings.deadline_seconds)
+    return build_app(
+        "opsdesk-billing", load_tools(TOOLS_FILE), backend, settings, ready, version("mcp-billing")
+    )
+
+
+async def run(settings: Settings) -> None:
+    await serve(create_app(settings), settings)
+
+
+def main() -> None:
+    asyncio.run(run(Settings()))

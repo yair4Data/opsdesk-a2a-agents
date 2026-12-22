@@ -13,6 +13,8 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.7",
+    "types-jsonschema>=4.26.0.20261220",
+    "types-protobuf>=7.37.0.20261218",
 ]
 
 [tool.ruff]
