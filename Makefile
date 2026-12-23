@@ -17,9 +17,10 @@ proto: ## Lint proto/ and regenerate packages/opsdesk-proto (commit the result)
 test: ## Unit tests with coverage (no Docker, no API keys)
 	uv run pytest --cov=packages --cov=apps --cov-report=term-missing
 
-test-db: ## Postgres store tests in their own database, opsdesk_test (make db-up first)
+test-db: ## Postgres adapter tests in their own database, opsdesk_test (make db-up first)
 	docker compose exec -T postgres sh -c 'createdb -U opsdesk opsdesk_test 2>/dev/null || true'
-	set -a; . ./.env; set +a; uv run pytest packages/agent-evals/tests/test_postgres_store.py -v
+	set -a; . ./.env; set +a; uv run pytest packages/agent-evals/tests/test_postgres_store.py \
+		packages/mcp-server-kit/tests/test_postgres_idempotency.py -v
 
 db-up: ## Local Postgres in Docker (compose.yaml), waits until it accepts connections
 	docker compose up -d --wait postgres

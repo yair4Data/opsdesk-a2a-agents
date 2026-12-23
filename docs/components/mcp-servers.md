@@ -6,11 +6,13 @@ The agent-facing side of the domain: τ²'s retail tools over MCP, in front of t
 | Part | Role |
 |---|---|
 | [`mcp_server_kit/server.py`](../../packages/mcp-server-kit/src/mcp_server_kit/server.py) | Stateless Streamable HTTP app, argument validation, `/healthz`, `/readyz`, `ToolBackend` protocol. |
+| [`idempotency.py`](../../packages/mcp-server-kit/src/mcp_server_kit/idempotency.py) | Writes run at most once per key; `IdempotencyStore` protocol. |
+| [`adapters/postgres_idempotency.py`](../../packages/mcp-server-kit/src/mcp_server_kit/adapters/postgres_idempotency.py) | The shared store (table `tool_idempotency`). |
 | [`adapters/grpc_backend.py`](../../packages/mcp-server-kit/src/mcp_server_kit/adapters/grpc_backend.py) | Tool call to unary gRPC call, with a deadline. |
 | [`apps/mcp_orders`](../../apps/mcp_orders) | Port 8001: account and order tools (11). |
 | [`apps/mcp_billing`](../../apps/mcp_billing) | Port 8002: cancel, return, change payment (3). |
 
-Design record: [ADR 0007](../adr/0007-mcp-servers.md).
+Design records: [ADR 0007](../adr/0007-mcp-servers.md), [ADR 0008](../adr/0008-idempotency-keys.md).
 
 ## How it works
 
@@ -34,7 +36,34 @@ sequenceDiagram
     end
 ```
 
+### A write and its retry
+
+```mermaid
+sequenceDiagram
+    participant A as agent
+    participant M as MCP server
+    participant P as Postgres
+    participant D as domain service
+    A->>M: tools/call (write) with idempotency key
+    M->>P: claim (episode, key)
+    M->>D: gRPC
+    D-->>M: outcome
+    M->>P: record outcome
+    M--xA: reply lost
+    A->>M: same call, same key (any replica)
+    M->>P: claim: already taken, outcome recorded
+    M-->>A: recorded outcome, domain service not called
+```
+
 ## Key concepts
+
+> [!IMPORTANT]
+> **Idempotency.** One key per intended write; a retry reuses it and gets the first result.
+> The key is claimed by an atomic insert, so two concurrent copies can't both run.
+
+> [!IMPORTANT]
+> **At most once.** If a claim has no recorded result (backend failed, server crashed), the
+> write may or may not have happened. It is not run again: read the state, then decide.
 
 > [!IMPORTANT]
 > **Stateless.** No handshake, no session id. Each request carries its protocol version,
@@ -46,9 +75,10 @@ sequenceDiagram
 > act on. "The platform broke" is a protocol error the runtime handles.
 
 - **Liveness vs readiness:** `/healthz` only says the process answers. `/readyz` also asks
-  the domain service's gRPC health, and returns 503 if it isn't serving.
+  the domain service's gRPC health, and Postgres, and returns 503 if either is unavailable.
 - **Configuration:** `MCP_ORDERS_` / `MCP_BILLING_` + `HOST`, `PORT`, `DOMAIN_TARGET`,
-  `DEADLINE_SECONDS`. Defaults: `127.0.0.1`, 8001 / 8002, `localhost:50051`, 5.
+  `DEADLINE_SECONDS`. Defaults: `127.0.0.1`, 8001 / 8002, `localhost:50051`, 5. Both also need `DATABASE_URL`
+  (unprefixed).
 
 ## Design decisions
 
@@ -56,6 +86,10 @@ See [ADR 0007](../adr/0007-mcp-servers.md): low-level SDK server, τ²'s definit
 `tools.json`, episode id in `_meta`, the kit and its `ToolBackend` protocol.
 
 ## Pitfalls
+
+> [!WARNING]
+> **A new key means a new write.** A client that generates a key per attempt, not per
+> intended write, gets no protection.
 
 > [!WARNING]
 > **No authentication yet.** Keep the servers on localhost or inside the cluster.
@@ -72,6 +106,8 @@ See [ADR 0007](../adr/0007-mcp-servers.md): low-level SDK server, τ²'s definit
 
 ```sh
 uv run pytest packages/mcp-server-kit apps/mcp_orders   # kit with a fake; 14-tool parity end to end
+make db-up && make test-db                               # the Postgres store, concurrent claims
+set -a; . ./.env; set +a                                 # DATABASE_URL for the servers
 TAU2_DATA_DIR=... uv run domain-service &
 uv run mcp-orders &
 curl localhost:8001/readyz
@@ -84,3 +120,6 @@ curl -s localhost:8001/mcp \
                 "io.modelcontextprotocol/clientCapabilities":{},
                 "opsdesk.dev/episode-id":"e1"}}}'
 ```
+
+For a write tool, add `"opsdesk.dev/idempotency-key":"k1"` to `_meta`. Stored claims:
+`SELECT * FROM tool_idempotency WHERE outcome IS NULL;` lists writes with unknown outcomes.

@@ -18,12 +18,14 @@ from mcp.client import Client
 from mcp.shared.exceptions import MCPError
 from mcp_billing import server as billing
 from mcp_orders import server as orders
-from mcp_server_kit import EPISODE_ID_META, load_tools
+from mcp_server_kit import EPISODE_ID_META, IDEMPOTENCY_KEY_META, load_tools
 from mcp_server_kit.adapters.grpc_backend import GrpcToolBackend
+from mcp_server_kit.adapters.memory_idempotency import MemoryIdempotencyStore
 from starlette.applications import Starlette
 from tau2.data_model.message import ToolCall
 from tau2.domains.retail.data_model import RetailDB
 from tau2.domains.retail.environment import get_environment
+from tau2.environment.toolkit import ToolType
 
 FIXTURE = Path(__file__).parents[2] / "domain_service/tests/fixtures/retail_db_small.json"
 
@@ -35,6 +37,7 @@ def test_tool_definitions_are_tau2s() -> None:
     # Everything but the two generic tools, which touch no domain state (ADR 0005).
     assert {t.name for t in served} == set(expected) - {"calculate", "transfer_to_human_agents"}
     for tool in served:
+        assert tool.write == (env.tools.tool_type(tool.name) == ToolType.WRITE), tool.name
         assert tool.description == expected[tool.name]["description"], tool.name
         assert tool.input_schema == expected[tool.name]["parameters"], tool.name
 
@@ -113,23 +116,33 @@ async def test_every_tool_through_mcp_returns_exactly_what_tau2_returns() -> Non
     domain.start()
     store.start("ep1")
     target = f"localhost:{port}"
-    meta: Any = {EPISODE_ID_META: "ep1"}
+    idempotency = MemoryIdempotencyStore()
     errors = 0
     try:
         async with (
-            mcp_client(orders.create_app(orders.Settings(domain_target=target))) as a,
-            mcp_client(billing.create_app(billing.Settings(domain_target=target))) as b,
+            mcp_client(orders.create_app(orders.Settings(domain_target=target), idempotency)) as a,
+            mcp_client(
+                billing.create_app(billing.Settings(domain_target=target), idempotency)
+            ) as b,
         ):
             owners = {t.name: c for c in (a, b) for t in (await c.list_tools()).tools}
             assert {name for name, _ in CALLS} == set(owners)
-            for name, arguments in CALLS:
+            for step, (name, arguments) in enumerate(CALLS):
                 expected = reference.get_response(ToolCall(id="x", name=name, arguments=arguments))
+                meta: Any = {EPISODE_ID_META: "ep1", IDEMPOTENCY_KEY_META: f"key-{step}"}
                 got = await owners[name].call_tool(name, arguments, meta=meta)
                 block = got.content[0]
                 assert block.type == "text"
                 assert block.text == expected.content, name
                 assert got.is_error == expected.error, name
                 errors += expected.error
+            # A retry of an earlier write gets the first result back. Run again, τ² would
+            # refuse it: the order is no longer plain "pending".
+            step = next(i for i, (n, _) in enumerate(CALLS) if n == "modify_pending_order_items")
+            name, arguments = CALLS[step]
+            meta = {EPISODE_ID_META: "ep1", IDEMPOTENCY_KEY_META: f"key-{step}"}
+            retry = await owners[name].call_tool(name, arguments, meta=meta)
+            assert not retry.is_error
             # A platform failure is a protocol error, never text the model reads.
             with pytest.raises(MCPError, match="FAILED_PRECONDITION"):
                 await owners["get_user_details"].call_tool(

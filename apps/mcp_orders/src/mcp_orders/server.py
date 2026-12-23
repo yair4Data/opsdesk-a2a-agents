@@ -6,8 +6,9 @@ from pathlib import Path
 
 import grpc
 from grpc_health.v1 import health_pb2, health_pb2_grpc
-from mcp_server_kit import McpServerSettings, build_app, load_tools, serve
+from mcp_server_kit import IdempotencyStore, McpServerSettings, build_app, load_tools, serve
 from mcp_server_kit.adapters.grpc_backend import GrpcToolBackend
+from mcp_server_kit.adapters.postgres_idempotency import PostgresIdempotencyStore
 from opsdesk.v1 import domain_pb2
 from pydantic_settings import SettingsConfigDict
 from starlette.applications import Starlette
@@ -26,7 +27,7 @@ class Settings(McpServerSettings):
     deadline_seconds: float = 5.0
 
 
-def create_app(settings: Settings) -> Starlette:
+def create_app(settings: Settings, idempotency: IdempotencyStore) -> Starlette:
     """Call inside the event loop that will serve: a grpc.aio channel belongs to one loop."""
     channel = grpc.aio.insecure_channel(settings.domain_target)
     check = health_pb2_grpc.HealthStub(channel).Check
@@ -40,12 +41,22 @@ def create_app(settings: Settings) -> Starlette:
 
     backend = GrpcToolBackend(channel, SERVICES, settings.deadline_seconds)
     return build_app(
-        "opsdesk-orders", load_tools(TOOLS_FILE), backend, settings, ready, version("mcp-orders")
+        "opsdesk-orders",
+        load_tools(TOOLS_FILE),
+        backend,
+        settings,
+        ready,
+        version("mcp-orders"),
+        idempotency=idempotency,
     )
 
 
 async def run(settings: Settings) -> None:
-    await serve(create_app(settings), settings)
+    if settings.database_url is None:
+        raise SystemExit("DATABASE_URL is required: write tools store idempotency keys there")
+    store = PostgresIdempotencyStore(settings.database_url.get_secret_value())
+    await store.create_schema()
+    await serve(create_app(settings, store), settings)
 
 
 def main() -> None:

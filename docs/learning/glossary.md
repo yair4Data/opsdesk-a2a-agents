@@ -3,8 +3,10 @@
 One line per term, added the first time it appears, with a link to where it's used.
 
 - **access token (JWT)**: a signed token a client presents to a resource server; as a JWT it carries claims (`iss`, `aud`, `exp`, `scope`, `sub`) the server checks without calling the issuer. [primer](primers/02-phase-2.md)
+- **advisory lock**: a Postgres lock on an application-chosen number rather than a row or table; used here so replicas don't create the same table at once. [store](../../packages/mcp-server-kit/src/mcp_server_kit/adapters/postgres_idempotency.py)
 - **agent factory**: a function τ²-bench calls to build an agent (`factory(tools, domain_policy, **kwargs)`), registered under a name with `registry.register_agent_factory`. [ADR 0002](../adr/0002-tau2-integration.md)
 - **agent loop**: call the model, run any tool calls it asks for, send the results back, repeat until it gives a final answer or a limit stops it. [primer](primers/01-phase-1.md)
+- **at-most-once**: a delivery guarantee: an operation is never applied twice, at the price of sometimes not knowing whether it was applied. [ADR 0008](../adr/0008-idempotency-keys.md)
 - **audience (aud)**: the JWT claim naming who a token is for; a resource server must reject tokens whose `aud` isn't itself, or tokens can be replayed across services. [primer](primers/02-phase-2.md)
 - **authorization server**: the OAuth role that authenticates clients and issues tokens; here Keycloak. [primer](primers/02-phase-2.md)
 - **buf**: a protobuf toolchain: lints `.proto` files, generates code from them (`buf generate`), and detects wire-breaking changes against another version (`buf breaking`). [opsdesk-proto](../components/opsdesk-proto.md)
@@ -31,6 +33,7 @@ One line per term, added the first time it appears, with a link to where it's us
 - **half-duplex**: turn-based conversation where one party speaks at a time; τ²-bench text agents subclass `HalfDuplexAgent` (voice agents are full-duplex). [ADR 0002](../adr/0002-tau2-integration.md)
 - **Helm**: a package manager for Kubernetes: a chart is templated YAML plus default values; an umbrella chart bundles one sub-chart per service. [primer](primers/02-phase-2.md)
 - **HPA (HorizontalPodAutoscaler)**: a Kubernetes object that changes a Deployment's replica count from a metric: `desired = ceil(current × currentMetric / target)`. [primer](primers/02-phase-2.md)
+- **idempotency key**: a caller-chosen id for one intended write; the server records the result under it and replays that result on retries instead of writing again. [component](../components/mcp-servers.md)
 - **import contract**: an import-linter rule about which modules may import which, checked in CI so block boundaries can't erode. [.importlinter](../../.importlinter)
 - **JSON-RPC 2.0**: a minimal RPC format over JSON: requests with `id`, `method`, `params`; responses with the same `id` and `result` or `error`. MCP's message format. [primer](primers/02-phase-2.md)
 - **JWKS**: JSON Web Key Set: the authorization server's public signing keys, published at a URL; resource servers fetch and cache them to verify token signatures. [primer](primers/02-phase-2.md)

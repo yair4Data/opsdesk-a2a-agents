@@ -15,7 +15,7 @@ from google.protobuf.message_factory import GetMessageClass
 from mcp.shared.exceptions import MCPError
 from mcp_types import INTERNAL_ERROR
 
-from mcp_server_kit.server import ToolOutcome
+from mcp_server_kit.idempotency import ToolOutcome
 
 TOOL_ERROR_KEY = "opsdesk-tool-error"
 

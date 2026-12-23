@@ -56,12 +56,14 @@ forbidden_modules =
     agent_evals
 
 [importlinter:contract:mcp-server-kit-core-has-no-grpc]
-name = mcp_server_kit core imports no gRPC or adapter
+name = mcp_server_kit core imports no gRPC, database driver or adapter
 type = forbidden
 source_modules =
     mcp_server_kit.server
+    mcp_server_kit.idempotency
 forbidden_modules =
     grpc
+    psycopg
     opsdesk
     tau2
     mcp_server_kit.adapters
