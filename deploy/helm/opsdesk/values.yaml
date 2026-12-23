@@ -1,0 +1,38 @@
+# No secrets here, ever: they come from the Secret `opsdesk`, made from .env by `make up`.
+imageTag: dev
+
+# The issuer is compared as an exact string, so tokens carry the address the host uses,
+# while pods fetch keys and tokens through the Service (see keycloak.yaml).
+issuer: http://localhost:8080/realms/opsdesk
+jwksUrl: http://keycloak:8080/realms/opsdesk/protocol/openid-connect/certs
+
+mcpServers:
+  mcp-orders:
+    envPrefix: MCP_ORDERS
+    port: 8001
+    nodePort: 30001
+    resourceUrl: http://localhost:8001/mcp
+  mcp-billing:
+    envPrefix: MCP_BILLING
+    port: 8002
+    nodePort: 30002
+    resourceUrl: http://localhost:8002/mcp
+
+autoscaling:
+  minReplicas: 1
+  maxReplicas: 3
+  cpuPercent: 70
+
+resources:
+  domain-service:
+    requests: { cpu: 100m, memory: 384Mi }
+    limits: { cpu: "1", memory: 768Mi }
+  mcp:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+  postgres:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+  keycloak:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { cpu: "2", memory: 1Gi }

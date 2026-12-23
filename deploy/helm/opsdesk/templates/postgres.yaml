@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector: { matchLabels: { app: postgres } }
+  template:
+    metadata: { labels: { app: postgres } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false  # else a Service named X injects X_PORT=tcp://..., clobbering our settings
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_USER, value: opsdesk }
+            - { name: POSTGRES_DB, value: opsdesk }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: opsdesk, key: POSTGRES_PASSWORD } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          readinessProbe: { exec: { command: [pg_isready, -U, opsdesk, -h, 127.0.0.1] } }
+          livenessProbe: { tcpSocket: { port: 5432 }, initialDelaySeconds: 30 }
+          resources: {{- toYaml .Values.resources.postgres | nindent 12 }}
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector: { app: postgres }
+  ports: [{ port: 5432 }]

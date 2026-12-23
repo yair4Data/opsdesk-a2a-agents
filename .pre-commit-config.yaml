@@ -12,6 +12,7 @@ repos:
       - id: check-merge-conflict
       - id: check-toml
       - id: check-yaml
+        exclude: ^deploy/helm/.*/templates/  # Go templates, not YAML until helm renders them
       - id: end-of-file-fixer
       - id: trailing-whitespace
 

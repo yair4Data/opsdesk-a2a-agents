@@ -1,0 +1,9 @@
+# The build needs only the workspace: deny everything else, so no secret or scratch data gets in.
+*
+!pyproject.toml
+!uv.lock
+!packages
+!apps
+**/__pycache__
+**/tests
+**/.env*

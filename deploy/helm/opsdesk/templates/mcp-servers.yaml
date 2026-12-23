@@ -1,0 +1,58 @@
+{{- range $name, $s := .Values.mcpServers }}
+---
+# No replicas field: the autoscaler owns the count.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  selector: { matchLabels: { app: {{ $name }} } }
+  template:
+    metadata: { labels: { app: {{ $name }} } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false  # else a Service named X injects X_PORT=tcp://..., clobbering our settings
+      containers:
+        - name: {{ $name }}
+          image: opsdesk/{{ $name }}:{{ $.Values.imageTag }}
+          command: [{{ $name }}]
+          ports: [{ containerPort: {{ $s.port }} }]
+          securityContext: { runAsNonRoot: true, allowPrivilegeEscalation: false }
+          env:
+            - { name: {{ $s.envPrefix }}_HOST, value: "0.0.0.0" }
+            - { name: {{ $s.envPrefix }}_PORT, value: "{{ $s.port }}" }
+            - { name: {{ $s.envPrefix }}_DOMAIN_TARGET, value: "domain-service:50051" }
+            - { name: {{ $s.envPrefix }}_ISSUER, value: {{ $.Values.issuer | quote }} }
+            - { name: {{ $s.envPrefix }}_JWKS_URL, value: {{ $.Values.jwksUrl | quote }} }
+            - { name: {{ $s.envPrefix }}_RESOURCE_URL, value: {{ $s.resourceUrl | quote }} }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: opsdesk, key: POSTGRES_PASSWORD } }
+            - { name: DATABASE_URL, value: "postgresql://opsdesk:$(POSTGRES_PASSWORD)@postgres:5432/opsdesk" }
+          # Liveness asks only "is the process stuck?"; readiness also asks its dependencies.
+          livenessProbe: { httpGet: { path: /healthz, port: {{ $s.port }} }, initialDelaySeconds: 10 }
+          readinessProbe: { httpGet: { path: /readyz, port: {{ $s.port }} } }
+          resources: {{- toYaml $.Values.resources.mcp | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  type: NodePort
+  selector: { app: {{ $name }} }
+  ports: [{ port: {{ $s.port }}, nodePort: {{ $s.nodePort }} }]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: {{ $name }} }
+  minReplicas: {{ $.Values.autoscaling.minReplicas }}
+  maxReplicas: {{ $.Values.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: {{ $.Values.autoscaling.cpuPercent }} }
+{{- end }}

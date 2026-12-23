@@ -14,6 +14,8 @@ The agent-facing side of the domain: τ²'s retail tools over MCP, in front of t
 | [`apps/mcp_orders`](../../apps/mcp_orders) | Port 8001: account and order tools (11). |
 | [`apps/mcp_billing`](../../apps/mcp_billing) | Port 8002: cancel, return, change payment (3). |
 
+In Kubernetes: [platform](platform.md).
+
 Design records: [ADR 0007](../adr/0007-mcp-servers.md), [ADR 0008](../adr/0008-idempotency-keys.md), [ADR 0009](../adr/0009-mcp-authorization.md).
 
 ## Authorization
