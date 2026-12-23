@@ -6,7 +6,10 @@ root_packages =
     opsdesk_contracts
     opsdesk
     agent_evals
+    mcp_server_kit
     domain_service
+    mcp_orders
+    mcp_billing
     orchestrator
 
 [importlinter:contract:packages-never-import-apps]
@@ -16,8 +19,11 @@ source_modules =
     opsdesk_contracts
     opsdesk
     agent_evals
+    mcp_server_kit
 forbidden_modules =
     domain_service
+    mcp_orders
+    mcp_billing
     orchestrator
 
 [importlinter:contract:agent-evals-core-is-framework-free]
@@ -47,4 +53,25 @@ source_modules =
     opsdesk
 forbidden_modules =
     opsdesk_contracts
+    agent_evals
+
+[importlinter:contract:mcp-server-kit-core-has-no-grpc]
+name = mcp_server_kit core imports no gRPC or adapter
+type = forbidden
+source_modules =
+    mcp_server_kit.server
+forbidden_modules =
+    grpc
+    opsdesk
+    tau2
+    mcp_server_kit.adapters
+
+[importlinter:contract:mcp-server-kit-is-domain-free]
+name = mcp_server_kit imports no domain code
+type = forbidden
+source_modules =
+    mcp_server_kit
+forbidden_modules =
+    opsdesk
+    tau2
     agent_evals

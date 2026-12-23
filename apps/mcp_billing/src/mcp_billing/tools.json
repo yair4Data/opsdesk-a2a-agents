@@ -1,0 +1,83 @@
+[
+  {
+    "name": "cancel_pending_order",
+    "description": "Cancel a pending order. If the order is already processed or delivered,\n\nit cannot be cancelled. The agent needs to explain the cancellation detail\nand ask for explicit user confirmation (yes/no) to proceed. If the user confirms,\nthe order status will be changed to 'cancelled' and the payment will be refunded.\nThe refund will be added to the user's gift card balance immediately if the payment\nwas made using a gift card, otherwise the refund would take 5-7 business days to process.\nThe function returns the order details after the cancellation.",
+    "input_schema": {
+      "properties": {
+        "order_id": {
+          "description": "The order id, such as '#W0000000'. Be careful there is a '#' symbol at the beginning of the order id.",
+          "title": "Order Id",
+          "type": "string"
+        },
+        "reason": {
+          "description": "The reason for cancellation, which should be either 'no longer needed' or 'ordered by mistake'.",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_id",
+        "reason"
+      ],
+      "title": "parameters",
+      "type": "object"
+    }
+  },
+  {
+    "name": "return_delivered_order_items",
+    "description": "Return some items of a delivered order.\n\nThe order status will be changed to 'return requested'.\nThe agent needs to explain the return detail and ask for explicit user confirmation (yes/no) to proceed.\nThe user will receive follow-up email for how and where to return the item.",
+    "input_schema": {
+      "properties": {
+        "order_id": {
+          "description": "The order id, such as '#W0000000'. Be careful there is a '#' symbol at the beginning of the order id.",
+          "title": "Order Id",
+          "type": "string"
+        },
+        "item_ids": {
+          "description": "The item ids to be returned, each such as '1008292230'. There could be duplicate items in the list.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Item Ids",
+          "type": "array"
+        },
+        "payment_method_id": {
+          "description": "The payment method id to pay or receive refund for the item price difference, such as 'gift_card_0000000' or 'credit_card_0000000'.\nThese can be looked up from the user or order details.",
+          "title": "Payment Method Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_id",
+        "item_ids",
+        "payment_method_id"
+      ],
+      "title": "parameters",
+      "type": "object"
+    }
+  },
+  {
+    "name": "modify_pending_order_payment",
+    "description": "Modify the payment method of a pending order. The agent needs to explain the modification detail and ask for explicit user confirmation (yes/no) to proceed.",
+    "input_schema": {
+      "properties": {
+        "order_id": {
+          "description": "The order id, such as '#W0000000'. Be careful there is a '#' symbol at the beginning of the order id.",
+          "title": "Order Id",
+          "type": "string"
+        },
+        "payment_method_id": {
+          "description": "The payment method id to pay or receive refund for the item price difference, such as 'gift_card_0000000' or 'credit_card_0000000'. These can be looked up from the user or order details.",
+          "title": "Payment Method Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_id",
+        "payment_method_id"
+      ],
+      "title": "parameters",
+      "type": "object"
+    }
+  }
+]
