@@ -1,0 +1,10 @@
+# The local cluster. Services are NodePorts, published on localhost only.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - { containerPort: 30001, hostPort: 8001, listenAddress: "127.0.0.1" }  # mcp-orders
+      - { containerPort: 30002, hostPort: 8002, listenAddress: "127.0.0.1" }  # mcp-billing
+      - { containerPort: 30051, hostPort: 50051, listenAddress: "127.0.0.1" }  # domain-service
+      - { containerPort: 30080, hostPort: 8080, listenAddress: "127.0.0.1" }  # keycloak

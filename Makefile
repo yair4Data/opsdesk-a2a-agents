@@ -1,4 +1,4 @@
-.PHONY: install lint test proto test-db db-up db-down auth-up eval up down eval-smoke eval-full load-test chaos
+.PHONY: install lint test proto test-db db-up db-down auth-up smoke eval up down eval-smoke eval-full load-test chaos
 
 install: ## Install every workspace member + dev tools, and the git hooks
 	uv sync --all-packages
@@ -44,12 +44,15 @@ eval-smoke: ## 10 fixed retail tasks, k=1, main local model (~2 h; needs db-up +
 	uv run opsdesk-eval --tasks $(SMOKE_TASKS) --trials 1 --config-name smoke
 
 # Targets below are filled in by later phases.
-up: ## kind cluster -> build images -> helm install -> seed data
-	@echo "make up: not implemented yet (phase 2)"; exit 1
+up: ## kind cluster -> build images -> helm install -> seed data (ENV_FILE=.env)
+	deploy/up.sh
 
-down:
-	@echo "make down: not implemented yet (phase 2)"; exit 1
+smoke: ## One authenticated tool call through the running cluster (after make up)
+	@f="$${ENV_FILE:-.env}"; case "$$f" in /*) ;; *) f="./$$f";; esac; \
+	set -a; . "$$f"; set +a; uv run python deploy/smoke.py
 
+down: ## Delete the kind cluster, its Postgres data included
+	kind delete cluster --name opsdesk
 
 eval-full: ## All tasks, k=4: final tables only
 	@echo "make eval-full: not implemented yet (phase 6)"; exit 1

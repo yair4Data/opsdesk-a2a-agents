@@ -1,0 +1,5 @@
+apiVersion: v2
+name: opsdesk
+description: The opsdesk platform for a local kind cluster (make up).
+type: application
+version: 0.1.0
