@@ -5,6 +5,8 @@ description = "Base for stateless MCP servers: tool serving over Streamable HTTP
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "anyio>=4",
+    "psycopg[binary]>=3.2",
     "grpcio>=1.86.1",
     "jsonschema>=4.20",
     "mcp>=2.4,<3",

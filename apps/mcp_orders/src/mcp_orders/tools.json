@@ -1,6 +1,7 @@
 [
   {
     "name": "find_user_id_by_email",
+    "write": false,
     "description": "Find user id by email. If the user is not found, the function will return an error message.",
     "input_schema": {
       "properties": {
@@ -19,6 +20,7 @@
   },
   {
     "name": "find_user_id_by_name_zip",
+    "write": false,
     "description": "Find user id by first name, last name, and zip code. If the user is not found, the function\n\nwill return an error message. By default, find user id by email, and only call this function\nif the user is not found by email or cannot remember email.",
     "input_schema": {
       "properties": {
@@ -49,6 +51,7 @@
   },
   {
     "name": "get_user_details",
+    "write": false,
     "description": "Get the details of a user, including their orders.",
     "input_schema": {
       "properties": {
@@ -67,6 +70,7 @@
   },
   {
     "name": "modify_user_address",
+    "write": true,
     "description": "Modify the default address of a user. The agent needs to explain the modification detail and ask for explicit user confirmation (yes/no) to proceed.",
     "input_schema": {
       "properties": {
@@ -121,6 +125,7 @@
   },
   {
     "name": "get_order_details",
+    "write": false,
     "description": "Get the status and details of an order.",
     "input_schema": {
       "properties": {
@@ -139,6 +144,7 @@
   },
   {
     "name": "get_product_details",
+    "write": false,
     "description": "Get the inventory details of a product.",
     "input_schema": {
       "properties": {
@@ -157,6 +163,7 @@
   },
   {
     "name": "get_item_details",
+    "write": false,
     "description": "Get the inventory details of an item.",
     "input_schema": {
       "properties": {
@@ -175,6 +182,7 @@
   },
   {
     "name": "list_all_product_types",
+    "write": false,
     "description": "List the name and product id of all product types.\n\nEach product type has a variety of different items with unique item ids and options.\nThere are only 50 product types in the store.",
     "input_schema": {
       "properties": {},
@@ -184,6 +192,7 @@
   },
   {
     "name": "modify_pending_order_address",
+    "write": true,
     "description": "Modify the shipping address of a pending order. The agent needs to explain the modification detail and ask for explicit user confirmation (yes/no) to proceed.",
     "input_schema": {
       "properties": {
@@ -238,6 +247,7 @@
   },
   {
     "name": "modify_pending_order_items",
+    "write": true,
     "description": "Modify items in a pending order to new items of the same product type. For a pending order, this function can only be called once. The agent needs to explain the exchange detail and ask for explicit user confirmation (yes/no) to proceed.",
     "input_schema": {
       "properties": {
@@ -280,6 +290,7 @@
   },
   {
     "name": "exchange_delivered_order_items",
+    "write": true,
     "description": "Exchange items in a delivered order to new items of the same product type.\n\nFor a delivered order, return or exchange can be only done once by the agent.\nThe agent needs to explain the exchange detail and ask for explicit user confirmation (yes/no) to proceed.",
     "input_schema": {
       "properties": {

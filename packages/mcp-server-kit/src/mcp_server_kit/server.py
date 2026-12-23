@@ -14,28 +14,27 @@ import mcp_types as types
 import uvicorn
 from mcp.server.lowlevel import Server
 from mcp.shared.exceptions import MCPError
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route
 
+from mcp_server_kit.idempotency import IdempotencyStore, ToolOutcome, run_once
+
 # Set by the caller (the agent runtime), never by the model: it is not a tool argument.
 EPISODE_ID_META = "opsdesk.dev/episode-id"
+# Also the caller's: one key per intended write, reused only to retry that same write.
+IDEMPOTENCY_KEY_META = "opsdesk.dev/idempotency-key"
+_MAX_META_LENGTH = 200
 
 
 class ToolSpec(BaseModel):
     name: str
     description: str
     input_schema: dict[str, Any]
-
-
-class ToolOutcome(BaseModel):
-    """What the agent sees. `is_error` means the tool said no, not that the platform failed."""
-
-    text: str
-    is_error: bool = False
+    write: bool  # changes state: needs an idempotency key. No default, so none is missed
 
 
 class ToolBackend(Protocol):
@@ -50,6 +49,8 @@ class McpServerSettings(BaseSettings):
 
     host: str = "127.0.0.1"
     port: int = 8000
+    # Read from DATABASE_URL, whatever the prefix; needed by servers with write tools.
+    database_url: SecretStr | None = Field(None, validation_alias="DATABASE_URL")
 
 
 def load_tools(path: Path) -> list[ToolSpec]:
@@ -68,6 +69,17 @@ def _invalid(tool: ToolSpec, arguments: Mapping[str, Any]) -> str | None:
     return None
 
 
+def _meta_id(meta: Mapping[str, Any], name: str) -> str:
+    """A required id from `_meta`: short printable text, safe to store."""
+    value = meta.get(name)
+    if not isinstance(value, str) or not value:
+        raise MCPError(types.INVALID_PARAMS, f"_meta[{name!r}] is required")
+    # printable rules out NUL and lone surrogates, which the database and protobuf refuse
+    if not value.isprintable() or len(value) > _MAX_META_LENGTH:
+        raise MCPError(types.INVALID_PARAMS, f"_meta[{name!r}] is not a valid id")
+    return value
+
+
 def build_app(
     name: str,
     tools: Sequence[ToolSpec],
@@ -75,9 +87,12 @@ def build_app(
     settings: McpServerSettings,
     ready: Callable[[], Awaitable[bool]],
     version: str,
+    idempotency: IdempotencyStore | None = None,
 ) -> Starlette:
     """The ASGI app: MCP on `/mcp`, `/healthz` (liveness) and `/readyz` (readiness)."""
     by_name = {t.name: t for t in tools}
+    if idempotency is None and any(t.write for t in tools):
+        raise ValueError("write tools need an IdempotencyStore")
     listing = types.ListToolsResult(
         tools=[
             types.Tool(name=t.name, description=t.description, input_schema=t.input_schema)
@@ -92,20 +107,23 @@ def build_app(
         tool = by_name.get(params.name)
         if tool is None:
             raise MCPError(types.INVALID_PARAMS, f"unknown tool {params.name!r}")
-        episode_id = (params.meta or {}).get(EPISODE_ID_META)
-        if not isinstance(episode_id, str) or not episode_id:
-            raise MCPError(types.INVALID_PARAMS, f"_meta[{EPISODE_ID_META!r}] is required")
-        try:
-            episode_id.encode()
-        except UnicodeEncodeError:  # the caller's mistake, so not a tool result
-            raise MCPError(
-                types.INVALID_PARAMS, f"_meta[{EPISODE_ID_META!r}] is not valid text"
-            ) from None
+        meta = params.meta or {}
+        episode_id = _meta_id(meta, EPISODE_ID_META)
+        key = _meta_id(meta, IDEMPOTENCY_KEY_META) if tool.write else None
         arguments = params.arguments or {}
         if reason := _invalid(tool, arguments):
             outcome = ToolOutcome(text=f"Error: {reason}", is_error=True)
-        else:
+        elif key is None or idempotency is None:  # a read
             outcome = await backend.call(tool.name, arguments, episode_id)
+        else:
+            outcome = await run_once(
+                idempotency,
+                episode_id,
+                key,
+                tool.name,
+                arguments,
+                lambda: backend.call(tool.name, arguments, episode_id),
+            )
         return types.CallToolResult(
             content=[types.TextContent(type="text", text=outcome.text)],
             is_error=outcome.is_error,
@@ -115,7 +133,7 @@ def build_app(
         return PlainTextResponse("ok")
 
     async def readyz(request: Request) -> PlainTextResponse:
-        if await ready():
+        if await ready() and (idempotency is None or await idempotency.ping()):
             return PlainTextResponse("ok")
         return PlainTextResponse("not ready", status_code=503)
 
