@@ -16,5 +16,22 @@ services:
       interval: 2s
       retries: 30
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: start-dev --import-realm  # dev mode: plain HTTP, data lost with the container
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+      AGENT_ORCHESTRATOR_CLIENT_SECRET: ${AGENT_ORCHESTRATOR_CLIENT_SECRET:-}
+      AGENT_ACCOUNT_CLIENT_SECRET: ${AGENT_ACCOUNT_CLIENT_SECRET:-}
+      AGENT_ORDER_CLIENT_SECRET: ${AGENT_ORDER_CLIENT_SECRET:-}
+      AGENT_BILLING_CLIENT_SECRET: ${AGENT_BILLING_CLIENT_SECRET:-}
+      MCP_ORDERS_RESOURCE_URL: ${MCP_ORDERS_RESOURCE_URL:-http://localhost:8001/mcp}
+      MCP_BILLING_RESOURCE_URL: ${MCP_BILLING_RESOURCE_URL:-http://localhost:8002/mcp}
+    ports:
+      - "127.0.0.1:8080:8080"  # localhost only
+    volumes:
+      - ./deploy/keycloak:/opt/keycloak/data/import:ro
+
 volumes:
   pgdata:

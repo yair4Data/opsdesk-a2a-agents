@@ -1,10 +1,13 @@
-"""The kit with a fake backend: no gRPC, no Docker."""
+"""The kit with a fake backend and locally made token keys: no gRPC, Docker or Keycloak."""
 
 import json
+import time
 from collections.abc import Mapping
 from typing import Any
 
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from mcp.shared.exceptions import MCPError
 from mcp_server_kit import (
     EPISODE_ID_META,
@@ -14,6 +17,7 @@ from mcp_server_kit import (
     ToolSpec,
     build_app,
 )
+from mcp_server_kit.adapters.jwt_verifier import JwtVerifier
 from mcp_server_kit.adapters.memory_idempotency import MemoryIdempotencyStore
 from starlette.testclient import TestClient
 
@@ -22,6 +26,7 @@ ECHO = ToolSpec(
     name="echo",
     description="Echo.",
     write=False,
+    scope="echo:read",
     input_schema={
         "type": "object",
         "properties": {"text": {"type": "string"}},
@@ -30,7 +35,7 @@ ECHO = ToolSpec(
 )
 
 
-PAY = ECHO.model_copy(update={"name": "pay", "write": True})
+PAY = ECHO.model_copy(update={"name": "pay", "write": True, "scope": "echo:write"})
 
 
 class FakeBackend:
@@ -57,6 +62,7 @@ def client(
         McpServerSettings(),
         ready,
         "0",
+        verifier=None,
         idempotency=store or MemoryIdempotencyStore(),
     )
     return TestClient(app, base_url="http://127.0.0.1:8000")
@@ -162,4 +168,115 @@ def test_write_tools_need_a_store() -> None:
         return True
 
     with pytest.raises(ValueError, match="IdempotencyStore"):
-        build_app("t", [PAY], FakeBackend(), McpServerSettings(), ready, "0")
+        build_app("t", [PAY], FakeBackend(), McpServerSettings(), ready, "0", verifier=None)
+
+
+# --- authentication ---
+
+ISSUER = "http://auth.test/realms/t"
+RESOURCE = "http://127.0.0.1:8000/mcp"
+KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+def token(key: Any = KEY, **claims: Any) -> str:
+    body = {
+        "iss": ISSUER,
+        "aud": RESOURCE,
+        "exp": int(time.time()) + 60,
+        "azp": "agent",
+        "scope": "echo:read",
+        **claims,
+    }
+    body = {k: v for k, v in body.items() if v is not None}
+    return jwt.encode(body, key, algorithm="RS256", headers={"kid": "k1"})
+
+
+@pytest.fixture
+def verifier(monkeypatch: pytest.MonkeyPatch) -> JwtVerifier:
+    jwk = jwt.algorithms.RSAAlgorithm.to_jwk(KEY.public_key(), as_dict=True)
+    monkeypatch.setattr(
+        jwt.PyJWKClient, "fetch_data", lambda self: {"keys": [{**jwk, "kid": "k1", "use": "sig"}]}
+    )
+    return JwtVerifier(ISSUER, "http://auth.test/certs", RESOURCE)
+
+
+async def test_a_good_token_is_accepted(verifier: JwtVerifier) -> None:
+    accepted = await verifier.verify_token(token())
+    assert accepted is not None
+    assert (accepted.client_id, accepted.scopes) == ("agent", ["echo:read"])
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        token(aud="http://other-server/mcp"),
+        token(aud=None),
+        token(iss="http://evil.test"),
+        token(exp=int(time.time()) - 1),
+        token(exp=None),
+        token(key=OTHER_KEY),
+        jwt.encode({"iss": ISSUER, "aud": RESOURCE}, "x" * 32, "HS256", headers={"kid": "k1"}),
+        "not-a-jwt",
+    ],
+)
+async def test_bad_tokens_are_refused(verifier: JwtVerifier, bad: str) -> None:
+    assert await verifier.verify_token(bad) is None
+
+
+def auth_call(http: TestClient, tool: str, bearer: str | None) -> Any:
+    meta = {
+        "io.modelcontextprotocol/protocolVersion": VERSION,
+        "io.modelcontextprotocol/clientCapabilities": {},
+        EPISODE_ID_META: "e1",
+        "opsdesk.dev/idempotency-key": "k1",
+    }
+    headers = {
+        "Accept": "application/json, text/event-stream",
+        "MCP-Protocol-Version": VERSION,
+        "Mcp-Method": "tools/call",
+        "Mcp-Name": tool,
+    }
+    if bearer:
+        headers["Authorization"] = f"Bearer {bearer}"
+    params = {"name": tool, "arguments": {"text": "hi"}, "_meta": meta}
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}
+    return http.post("/mcp", json=body, headers=headers)
+
+
+def test_server_requires_a_token_and_the_tools_scope(verifier: JwtVerifier) -> None:
+    backend, store = FakeBackend(), MemoryIdempotencyStore()
+
+    async def ready() -> bool:
+        return True
+
+    settings = McpServerSettings(issuer=ISSUER, resource_url=RESOURCE)
+    app = build_app(
+        "t", [ECHO, PAY], backend, settings, ready, "0", verifier=verifier, idempotency=store
+    )
+    with TestClient(app, base_url="http://127.0.0.1:8000") as http:
+        metadata = http.get("/.well-known/oauth-protected-resource/mcp").json()
+        assert metadata["resource"] == RESOURCE
+        assert metadata["authorization_servers"] == [ISSUER]
+        assert metadata["scopes_supported"] == ["echo:read", "echo:write"]
+
+        anonymous = auth_call(http, "echo", None)
+        assert anonymous.status_code == 401
+        assert "resource_metadata=" in anonymous.headers["www-authenticate"]
+        assert auth_call(http, "echo", token(aud="http://other/mcp")).status_code == 401
+
+        assert auth_call(http, "echo", token()).json()["result"]["content"][0]["text"] == "hi"
+        refused = auth_call(http, "pay", token()).json()
+        assert "needs echo:write" in refused["error"]["message"]
+        assert [c[0] for c in backend.calls] == ["echo"]
+        # The refusal claimed nothing: the same key still works once the scope is there.
+        assert "result" in auth_call(http, "pay", token(scope="echo:write")).json()
+        assert http.get("/healthz").status_code == 200  # probes need no token
+
+
+def test_authentication_without_its_settings_is_refused(verifier: JwtVerifier) -> None:
+    async def ready() -> bool:
+        return True
+
+    with pytest.raises(ValueError, match="issuer"):
+        build_app("t", [ECHO], FakeBackend(), McpServerSettings(), ready, "0", verifier=verifier)

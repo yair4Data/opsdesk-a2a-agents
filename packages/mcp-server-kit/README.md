@@ -9,12 +9,16 @@ Write tools (`"write": true`) also need an `IdempotencyStore`
 (`adapters/postgres_idempotency.py`, or `memory_idempotency.py` in tests).
 
 ```python
-tools = load_tools(Path("tools.json"))  # name, write, description, input_schema
-app = build_app("my-server", tools, backend, McpServerSettings(), ready, "0.1.0", idempotency=store)
-await serve(app, McpServerSettings())  # /mcp, /healthz, /readyz
+tools = load_tools(Path("tools.json"))  # name, write, scope, description, input_schema
+settings = McpServerSettings(issuer=ISSUER, resource_url="http://localhost:8000/mcp")
+verifier = JwtVerifier(ISSUER, JWKS_URL, settings.resource_url)  # adapters/jwt_verifier.py
+app = build_app(
+    "my-server", tools, backend, settings, ready, "0.1.0", verifier=verifier, idempotency=store
+)
+await serve(app, settings)  # /mcp, /healthz, /readyz
 ```
 
 Every `tools/call` must carry `_meta["opsdesk.dev/episode-id"]`; write calls also
-`_meta["opsdesk.dev/idempotency-key"]`. No authentication yet:
-don't expose a server outside a trusted network. Details:
+`_meta["opsdesk.dev/idempotency-key"]`. `/mcp` needs a bearer token
+carrying the tool's `scope`. Details:
 [docs/components/mcp-servers.md](../../docs/components/mcp-servers.md).

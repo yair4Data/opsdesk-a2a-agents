@@ -120,9 +120,11 @@ async def test_every_tool_through_mcp_returns_exactly_what_tau2_returns() -> Non
     errors = 0
     try:
         async with (
-            mcp_client(orders.create_app(orders.Settings(domain_target=target), idempotency)) as a,
             mcp_client(
-                billing.create_app(billing.Settings(domain_target=target), idempotency)
+                orders.create_app(orders.Settings(domain_target=target), idempotency, None)
+            ) as a,
+            mcp_client(
+                billing.create_app(billing.Settings(domain_target=target), idempotency, None)
             ) as b,
         ):
             owners = {t.name: c for c in (a, b) for t in (await c.list_tools()).tools}

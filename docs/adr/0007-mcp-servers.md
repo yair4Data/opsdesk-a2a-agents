@@ -37,7 +37,7 @@ tool names, descriptions, schemas and result strings as τ² gives it.
 
 ## Consequences
 
-- **No authentication yet.** Anyone who reaches a server can call it, and name any
+- **No authentication yet** (added by [ADR 0009](0009-mcp-authorization.md)). Anyone who reaches a server can call it, and name any
   episode. Don't expose one until token validation lands (next phase 2 items).
 - **Known parity gap:** for malformed arguments the error text is ours, not τ²'s. Replay
   compares write results, so such a call could raise a mismatch in platform mode. Settle it

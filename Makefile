@@ -1,4 +1,4 @@
-.PHONY: install lint test proto test-db db-up db-down eval up down eval-smoke eval-full load-test chaos
+.PHONY: install lint test proto test-db db-up db-down auth-up eval up down eval-smoke eval-full load-test chaos
 
 install: ## Install every workspace member + dev tools, and the git hooks
 	uv sync --all-packages
@@ -24,6 +24,12 @@ test-db: ## Postgres adapter tests in their own database, opsdesk_test (make db-
 
 db-up: ## Local Postgres in Docker (compose.yaml), waits until it accepts connections
 	docker compose up -d --wait postgres
+
+auth-up: ## Local Keycloak with the opsdesk realm (needs the Keycloak variables in .env)
+	@set -a; . ./.env; set +a; for v in KEYCLOAK_ADMIN_PASSWORD AGENT_ORCHESTRATOR_CLIENT_SECRET \
+		AGENT_ACCOUNT_CLIENT_SECRET AGENT_ORDER_CLIENT_SECRET AGENT_BILLING_CLIENT_SECRET; do \
+		eval "[ -n \"\$$$$v\" ]" || { echo "set $$v in .env"; exit 1; }; done
+	docker compose up -d keycloak
 
 db-down: ## Stop local Postgres (data is kept in the pgdata volume)
 	docker compose down
