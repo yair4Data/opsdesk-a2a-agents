@@ -12,6 +12,9 @@ from typing import Any, Protocol
 import jsonschema
 import mcp_types as types
 import uvicorn
+from mcp.server.auth.middleware.auth_context import get_access_token
+from mcp.server.auth.provider import TokenVerifier
+from mcp.server.auth.settings import AuthSettings
 from mcp.server.lowlevel import Server
 from mcp.shared.exceptions import MCPError
 from pydantic import BaseModel, Field, SecretStr
@@ -35,6 +38,7 @@ class ToolSpec(BaseModel):
     description: str
     input_schema: dict[str, Any]
     write: bool  # changes state: needs an idempotency key. No default, so none is missed
+    scope: str  # the token must carry it to call the tool. No default, for the same reason
 
 
 class ToolBackend(Protocol):
@@ -51,6 +55,11 @@ class McpServerSettings(BaseSettings):
     port: int = 8000
     # Read from DATABASE_URL, whatever the prefix; needed by servers with write tools.
     database_url: SecretStr | None = Field(None, validation_alias="DATABASE_URL")
+    # OAuth: who issues tokens, where its signing keys are, and this server's own URL
+    # (the audience a token must carry). Required when a TokenVerifier is used.
+    issuer: str | None = None
+    jwks_url: str | None = None
+    resource_url: str | None = None
 
 
 def load_tools(path: Path) -> list[ToolSpec]:
@@ -87,12 +96,30 @@ def build_app(
     settings: McpServerSettings,
     ready: Callable[[], Awaitable[bool]],
     version: str,
+    *,
+    verifier: TokenVerifier | None,
     idempotency: IdempotencyStore | None = None,
 ) -> Starlette:
-    """The ASGI app: MCP on `/mcp`, `/healthz` (liveness) and `/readyz` (readiness)."""
+    """The ASGI app: MCP on `/mcp`, `/healthz` (liveness) and `/readyz` (readiness).
+
+    With a `verifier`, `/mcp` needs a bearer token and each tool its scope. `None` turns
+    authentication off and has no default, so it is never off by accident.
+    """
     by_name = {t.name: t for t in tools}
     if idempotency is None and any(t.write for t in tools):
         raise ValueError("write tools need an IdempotencyStore")
+    auth = None
+    if verifier is not None:
+        if settings.issuer is None or settings.resource_url is None:
+            raise ValueError("authentication needs the issuer and resource_url settings")
+        auth = AuthSettings.model_validate(
+            {
+                "issuer_url": settings.issuer,
+                "resource_server_url": settings.resource_url,
+                "scopes_supported": sorted({t.scope for t in tools}),
+                "validate_token_resource": False,  # the verifier checks the audience itself
+            }
+        )
     listing = types.ListToolsResult(
         tools=[
             types.Tool(name=t.name, description=t.description, input_schema=t.input_schema)
@@ -107,6 +134,11 @@ def build_app(
         tool = by_name.get(params.name)
         if tool is None:
             raise MCPError(types.INVALID_PARAMS, f"unknown tool {params.name!r}")
+        if verifier is not None:
+            # Before anything else: a refused caller claims no idempotency key.
+            token = get_access_token()
+            if token is None or tool.scope not in token.scopes:
+                raise MCPError(types.INVALID_REQUEST, f"insufficient scope: needs {tool.scope}")
         meta = params.meta or {}
         episode_id = _meta_id(meta, EPISODE_ID_META)
         key = _meta_id(meta, IDEMPOTENCY_KEY_META) if tool.write else None
@@ -145,6 +177,8 @@ def build_app(
         json_response=True,
         # On a loopback host the SDK also turns on DNS-rebinding protection.
         host=settings.host,
+        auth=auth,
+        token_verifier=verifier,
         custom_starlette_routes=[Route("/healthz", healthz), Route("/readyz", readyz)],
     )
 

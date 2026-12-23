@@ -1,0 +1,158 @@
+{
+  "realm": "opsdesk",
+  "enabled": true,
+  "clientScopes": [
+    {
+      "name": "accounts:read",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${MCP_ORDERS_RESOURCE_URL}",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "accounts:write",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${MCP_ORDERS_RESOURCE_URL}",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "orders:read",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${MCP_ORDERS_RESOURCE_URL}",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "orders:write",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${MCP_ORDERS_RESOURCE_URL}",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "billing:refund",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${MCP_BILLING_RESOURCE_URL}",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "agent-orchestrator",
+      "secret": "${AGENT_ORCHESTRATOR_CLIENT_SECRET}",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "accounts:read",
+        "accounts:write",
+        "orders:read",
+        "orders:write",
+        "billing:refund"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "agent-account",
+      "secret": "${AGENT_ACCOUNT_CLIENT_SECRET}",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "accounts:read",
+        "accounts:write",
+        "orders:read"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "agent-order",
+      "secret": "${AGENT_ORDER_CLIENT_SECRET}",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "orders:read",
+        "orders:write"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "agent-billing",
+      "secret": "${AGENT_BILLING_CLIENT_SECRET}",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "orders:read",
+        "billing:refund"
+      ],
+      "optionalClientScopes": []
+    }
+  ]
+}

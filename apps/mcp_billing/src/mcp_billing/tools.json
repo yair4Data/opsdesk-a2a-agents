@@ -2,6 +2,7 @@
   {
     "name": "cancel_pending_order",
     "write": true,
+    "scope": "billing:refund",
     "description": "Cancel a pending order. If the order is already processed or delivered,\n\nit cannot be cancelled. The agent needs to explain the cancellation detail\nand ask for explicit user confirmation (yes/no) to proceed. If the user confirms,\nthe order status will be changed to 'cancelled' and the payment will be refunded.\nThe refund will be added to the user's gift card balance immediately if the payment\nwas made using a gift card, otherwise the refund would take 5-7 business days to process.\nThe function returns the order details after the cancellation.",
     "input_schema": {
       "properties": {
@@ -27,6 +28,7 @@
   {
     "name": "return_delivered_order_items",
     "write": true,
+    "scope": "billing:refund",
     "description": "Return some items of a delivered order.\n\nThe order status will be changed to 'return requested'.\nThe agent needs to explain the return detail and ask for explicit user confirmation (yes/no) to proceed.\nThe user will receive follow-up email for how and where to return the item.",
     "input_schema": {
       "properties": {
@@ -61,6 +63,7 @@
   {
     "name": "modify_pending_order_payment",
     "write": true,
+    "scope": "billing:refund",
     "description": "Modify the payment method of a pending order. The agent needs to explain the modification detail and ask for explicit user confirmation (yes/no) to proceed.",
     "input_schema": {
       "properties": {
