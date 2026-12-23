@@ -1,5 +1,6 @@
 """The kit with a fake backend: no gRPC, no Docker."""
 
+import json
 from collections.abc import Mapping
 from typing import Any
 
@@ -56,7 +57,9 @@ def post(http: TestClient, method: str, params: dict[str, Any]) -> Any:
     if "name" in params:
         headers["Mcp-Name"] = params["name"]
     body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": {**params, "_meta": meta}}
-    response = http.post("/mcp", json=body, headers=headers)
+    # Dumped here, ASCII-escaped, so a test can send text that isn't valid UTF-8.
+    headers["Content-Type"] = "application/json"
+    response = http.post("/mcp", content=json.dumps(body), headers=headers)
     assert "mcp-session-id" not in response.headers
     return response.json()
 
@@ -83,6 +86,8 @@ def test_bad_calls_never_reach_the_backend() -> None:
             assert call(http, arguments)["result"]["isError"], arguments
         assert "error" in call(http, {"text": "x"}, name="nope")
         assert "error" in call(http, {"text": "x"}, other="no-episode")
+        bad_id = call(http, {"text": "x"}, **{EPISODE_ID_META: "\ud800"})
+        assert bad_id["error"]["code"] == -32602  # INVALID_PARAMS
     assert backend.calls == []
 
 

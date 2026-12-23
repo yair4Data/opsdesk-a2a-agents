@@ -95,6 +95,12 @@ def build_app(
         episode_id = (params.meta or {}).get(EPISODE_ID_META)
         if not isinstance(episode_id, str) or not episode_id:
             raise MCPError(types.INVALID_PARAMS, f"_meta[{EPISODE_ID_META!r}] is required")
+        try:
+            episode_id.encode()
+        except UnicodeEncodeError:  # the caller's mistake, so not a tool result
+            raise MCPError(
+                types.INVALID_PARAMS, f"_meta[{EPISODE_ID_META!r}] is not valid text"
+            ) from None
         arguments = params.arguments or {}
         if reason := _invalid(tool, arguments):
             outcome = ToolOutcome(text=f"Error: {reason}", is_error=True)

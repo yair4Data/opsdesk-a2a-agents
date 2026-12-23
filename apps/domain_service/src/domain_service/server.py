@@ -39,7 +39,7 @@ _TOOL_SERVICES = {
 class DomainServiceSettings(BaseSettings):
     """From the environment (DOMAIN_SERVICE_*); τ² itself reads TAU2_DATA_DIR."""
 
-    model_config = SettingsConfigDict(env_prefix="DOMAIN_SERVICE_")
+    model_config = SettingsConfigDict(env_prefix="DOMAIN_SERVICE_", env_ignore_empty=True)
 
     port: int = 50051
     max_workers: int = 16
