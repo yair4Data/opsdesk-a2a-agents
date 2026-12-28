@@ -33,7 +33,7 @@ FIXTURE = Path(__file__).parents[2] / "domain_service/tests/fixtures/retail_db_s
 def test_tool_definitions_are_tau2s() -> None:
     env = get_environment(db=RetailDB.load(str(FIXTURE)), policy="")
     expected = {t.name: t.openai_schema["function"] for t in env.get_tools()}
-    served = [*load_tools(orders.TOOLS_FILE), *load_tools(billing.TOOLS_FILE)]
+    served = [*load_tools(orders.SERVER.tools_file), *load_tools(billing.SERVER.tools_file)]
     # Everything but the two generic tools, which touch no domain state (ADR 0005).
     assert {t.name for t in served} == set(expected) - {"calculate", "transfer_to_human_agents"}
     for tool in served:
@@ -121,10 +121,10 @@ async def test_every_tool_through_mcp_returns_exactly_what_tau2_returns() -> Non
     try:
         async with (
             mcp_client(
-                orders.create_app(orders.Settings(domain_target=target), idempotency, None)
+                orders.SERVER.create_app(orders.Settings(domain_target=target), idempotency, None)
             ) as a,
             mcp_client(
-                billing.create_app(billing.Settings(domain_target=target), idempotency, None)
+                billing.SERVER.create_app(billing.Settings(domain_target=target), idempotency, None)
             ) as b,
         ):
             owners = {t.name: c for c in (a, b) for t in (await c.list_tools()).tools}
@@ -153,7 +153,7 @@ async def test_every_tool_through_mcp_returns_exactly_what_tau2_returns() -> Non
         # Input protobuf can't encode is the tool saying no, not an outage. Tested on the
         # backend: the SDK's client can't send a lone surrogate, though raw JSON can.
         async with grpc.aio.insecure_channel(target) as channel:
-            backend = GrpcToolBackend(channel, orders.SERVICES, 5.0)
+            backend = GrpcToolBackend(channel, orders.SERVER.services, 5.0)
             bad = await backend.call("get_order_details", {"order_id": "\ud800"}, "ep1")
         assert bad.is_error
     finally:

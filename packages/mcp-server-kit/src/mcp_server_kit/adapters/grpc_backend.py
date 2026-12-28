@@ -60,7 +60,7 @@ class GrpcToolBackend:
         try:
             request = request_cls(**fields)
         except ValueError as e:  # e.g. a lone surrogate: bad input, not an outage
-            return ToolOutcome(text=f"Error: {e}", is_error=True)
+            return ToolOutcome(text=f"Error: {e}", is_error=True, rejected=True)
         try:
             response = await stub(request, timeout=self._deadline)
         except grpc.aio.AioRpcError as e:

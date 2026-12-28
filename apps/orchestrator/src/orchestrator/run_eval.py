@@ -42,6 +42,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--no-think", action="store_true", help="switch Ollama thinking off")
     p.add_argument("--config-name", default="baseline", help="ablation row name")
     p.add_argument("--domain", default="retail")
+    p.add_argument(
+        "--mode",
+        choices=["benchmark", "platform"],
+        default="benchmark",
+        help="who runs the tools: τ² itself, or the deployed MCP servers (make up first)",
+    )
     return p.parse_args(argv)
 
 
@@ -85,6 +91,7 @@ def main(argv: list[str] | None = None) -> None:
     from agent_evals.core.runner import RunSettings, run_eval
     from opsdesk_contracts.evals import EpisodeStatus, EvalRun
 
+    from orchestrator.platform_tools import PlatformSettings, PlatformTools
     from orchestrator.tau2_agent import AGENT_NAME, register
 
     # Build the three settings objects the blocks take, all from CLI flags:
@@ -124,6 +131,7 @@ def main(argv: list[str] | None = None) -> None:
             "episode_timeout_s": tau2.episode_timeout_s,
             "max_steps": tau2.max_steps,
             "agent": AGENT_NAME,
+            "mode": args.mode,
             **settings.model_dump(exclude={"cost_cap_usd"}),
         },
         cost_cap_usd=settings.cost_cap_usd,
@@ -132,12 +140,18 @@ def main(argv: list[str] | None = None) -> None:
     # Wiring: make our agent known to τ² by name, connect the store, and hand both blocks
     # to the runner. From here on everything happens inside run_eval (agent_evals.core).
     register()
+    platform = None
+    if args.mode == "platform":
+        platform_settings = PlatformSettings()
+        if platform_settings.client_secret is None:
+            raise SystemExit("AGENT_ORCHESTRATOR_CLIENT_SECRET is required for platform mode")
+        platform = PlatformTools(platform_settings)
     store = PostgresStore(env.database_url)
     try:
         store.create_schema()  # creates missing tables; a no-op on an existing database
         print(f"run {run.run_id}: {len(settings.task_ids)} tasks x {settings.trials} trials")
         # asyncio.run starts an event loop, runs the whole eval in it, and closes it.
-        summary = asyncio.run(run_eval(Tau2TaskSource(tau2), store, run, settings))
+        summary = asyncio.run(run_eval(Tau2TaskSource(tau2, platform), store, run, settings))
     finally:
         store.close()
 

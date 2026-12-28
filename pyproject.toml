@@ -47,7 +47,7 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # buf's generated gRPC module (domain_pb2_grpc) has no type hints; messages get a .pyi
-module = ["opsdesk.v1.*", "grpc", "grpc.*"]
+module = ["opsdesk.v1.*", "grpc", "grpc.*", "grpc_health.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]

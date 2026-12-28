@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
+import anyio
 import jsonschema
 import mcp_types as types
 import uvicorn
@@ -24,12 +25,15 @@ from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route
 
+from mcp_server_kit.audit import AuditEvent, AuditHook, AuditOutcome, hash_arguments
 from mcp_server_kit.idempotency import IdempotencyStore, ToolOutcome, run_once
 
 # Set by the caller (the agent runtime), never by the model: it is not a tool argument.
 EPISODE_ID_META = "opsdesk.dev/episode-id"
 # Also the caller's: one key per intended write, reused only to retry that same write.
 IDEMPOTENCY_KEY_META = "opsdesk.dev/idempotency-key"
+# On a result: the call was refused before the tool ran, so no state changed.
+REJECTED_META = "opsdesk.dev/rejected"
 _MAX_META_LENGTH = 200
 
 
@@ -78,6 +82,11 @@ def _invalid(tool: ToolSpec, arguments: Mapping[str, Any]) -> str | None:
     return None
 
 
+def _loggable(value: object) -> str | None:
+    """An id as sent, cut short: the audit event must exist even when the id is invalid."""
+    return None if value is None else ascii(value)[1:-1][:_MAX_META_LENGTH]
+
+
 def _meta_id(meta: Mapping[str, Any], name: str) -> str:
     """A required id from `_meta`: short printable text, safe to store."""
     value = meta.get(name)
@@ -99,6 +108,7 @@ def build_app(
     *,
     verifier: TokenVerifier | None,
     idempotency: IdempotencyStore | None = None,
+    audit: AuditHook | None = None,
 ) -> Starlette:
     """The ASGI app: MCP on `/mcp`, `/healthz` (liveness) and `/readyz` (readiness).
 
@@ -134,6 +144,48 @@ def build_app(
         tool = by_name.get(params.name)
         if tool is None:
             raise MCPError(types.INVALID_PARAMS, f"unknown tool {params.name!r}")
+        ended = AuditOutcome.FAILED  # unless something below says otherwise
+        try:
+            outcome = await execute(tool, params)
+            if outcome.rejected:
+                ended = AuditOutcome.REJECTED
+            else:
+                ended = AuditOutcome.TOOL_ERROR if outcome.is_error else AuditOutcome.OK
+        except MCPError as e:
+            if e.code == types.INVALID_REQUEST:
+                ended = AuditOutcome.DENIED
+            elif e.code == types.INVALID_PARAMS:
+                ended = AuditOutcome.REJECTED
+            raise
+        finally:
+            if audit is not None:
+                # Shielded: a caller that hangs up can't keep its call out of the audit trail.
+                with anyio.CancelScope(shield=True):
+                    await audit.record(audit_event(tool, params, ended))
+        return types.CallToolResult(
+            content=[types.TextContent(type="text", text=outcome.text)],
+            is_error=outcome.is_error,
+            _meta={REJECTED_META: True} if outcome.rejected else None,
+        )
+
+    def audit_event(
+        tool: ToolSpec, params: types.CallToolRequestParams, ended: AuditOutcome
+    ) -> AuditEvent:
+        token = get_access_token() if verifier is not None else None
+        meta = params.meta or {}
+        return AuditEvent(
+            server=name,
+            tool=tool.name,
+            scope=tool.scope,
+            client_id=token.client_id if token else None,
+            subject=token.subject if token else None,
+            episode_id=_loggable(meta.get(EPISODE_ID_META)),
+            idempotency_key=_loggable(meta.get(IDEMPOTENCY_KEY_META)),
+            arguments_sha256=hash_arguments(tool.name, params.arguments or {}),
+            outcome=ended,
+        )
+
+    async def execute(tool: ToolSpec, params: types.CallToolRequestParams) -> ToolOutcome:
         if verifier is not None:
             # Before anything else: a refused caller claims no idempotency key.
             token = get_access_token()
@@ -144,21 +196,16 @@ def build_app(
         key = _meta_id(meta, IDEMPOTENCY_KEY_META) if tool.write else None
         arguments = params.arguments or {}
         if reason := _invalid(tool, arguments):
-            outcome = ToolOutcome(text=f"Error: {reason}", is_error=True)
-        elif key is None or idempotency is None:  # a read
-            outcome = await backend.call(tool.name, arguments, episode_id)
-        else:
-            outcome = await run_once(
-                idempotency,
-                episode_id,
-                key,
-                tool.name,
-                arguments,
-                lambda: backend.call(tool.name, arguments, episode_id),
-            )
-        return types.CallToolResult(
-            content=[types.TextContent(type="text", text=outcome.text)],
-            is_error=outcome.is_error,
+            return ToolOutcome(text=f"Error: {reason}", is_error=True, rejected=True)
+        if key is None or idempotency is None:  # a read
+            return await backend.call(tool.name, arguments, episode_id)
+        return await run_once(
+            idempotency,
+            episode_id,
+            key,
+            tool.name,
+            arguments,
+            lambda: backend.call(tool.name, arguments, episode_id),
         )
 
     async def healthz(request: Request) -> PlainTextResponse:

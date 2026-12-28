@@ -1,4 +1,7 @@
-"""τ²-bench as a `TaskSource` (ADR 0002, benchmark mode).
+"""τ²-bench as a `TaskSource` (ADR 0002): benchmark mode, or platform mode (ADR 0011).
+
+Benchmark mode: τ² runs the tools itself. Platform mode: a `ToolPlatform` runs them, and every
+answer is checked against τ²'s own. τ² plays the user and scores the same way in both.
 
 Drives τ² through its Python API (`build_text_orchestrator` + `run_simulation`), not the
 `tau2 run` CLI, because the CLI can't keep the NL-assertion judge local and would own
@@ -13,16 +16,19 @@ find its task data otherwise (docs/components/orchestrator.md).
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import tau2.evaluator.evaluator_nl_assertions as nl_eval
 from opsdesk_contracts.evals import Episode, EpisodeStatus, ToolCallRecord, Turn
+from opsdesk_contracts.tools import ToolPlatform, ToolSession
 from pydantic import BaseModel, Field
 from tau2 import TextRunConfig
-from tau2.data_model.message import AssistantMessage, Message, ToolMessage
+from tau2.data_model.message import AssistantMessage, Message, ToolCall, ToolMessage
 from tau2.data_model.semantic_communication import CommunicateScoring
 from tau2.data_model.simulation import SimulationRun, TerminationReason
+from tau2.environment.environment import Environment
 from tau2.evaluator.evaluator import EvaluationType
 from tau2.runner import build_text_orchestrator, run_simulation
 from tau2.runner.helpers import get_tasks
@@ -70,11 +76,51 @@ def configure_nl_judge(model: str, args: dict[str, Any]) -> None:
     nl_eval.DEFAULT_LLM_NL_ASSERTIONS_ARGS = dict(args)
 
 
+class ToolParityError(RuntimeError):
+    """The platform answered a tool call differently from τ²: the episode can't be scored."""
+
+
+def route_tools(environment: Environment, session: ToolSession) -> None:
+    """Send this environment's agent tool calls to the platform, checking each answer.
+
+    τ²'s environment runs every call too, as the reference. That catches any difference at the
+    call that caused it, reads included; τ²'s own replay compares writes only. Tools the
+    platform doesn't serve (`calculate`, `transfer_to_human_agents`, names the model made up)
+    stay with τ².
+    """
+    local = environment.get_response
+
+    def get_response(call: ToolCall) -> ToolMessage:
+        if call.requestor != "assistant" or call.name not in session.tool_names:
+            return local(call)
+        got = session.call(call.name, call.arguments)
+        if got.rejected:
+            # The platform checks arguments against the tool's schema; τ² doesn't, and words
+            # its errors differently. Nothing ran, and "rejected" tells replay to skip it.
+            return ToolMessage(
+                id=call.id,
+                role="tool",
+                requestor=call.requestor,
+                content=got.text,
+                error=True,
+                execution_status="rejected",
+            )
+        expected = local(call)
+        if (got.text, got.is_error) != (expected.content, bool(expected.error)):
+            raise ToolParityError(
+                f"{call.name}({call.arguments}): platform {got.text!r}, τ² {expected.content!r}"
+            )
+        return expected
+
+    environment.get_response = get_response
+
+
 class Tau2TaskSource:
     """Built once per run; `run_episode` is then called from worker threads, once per job."""
 
-    def __init__(self, settings: Tau2Settings) -> None:
+    def __init__(self, settings: Tau2Settings, platform: ToolPlatform | None = None) -> None:
         self.settings = settings
+        self._platform = platform  # None: benchmark mode
         # Same args for every role: temperature etc. plus the per-call timeout, so no
         # model call (agent, user simulator, judge) can hang an episode forever.
         args = settings.role_args
@@ -110,9 +156,14 @@ class Tau2TaskSource:
         #    (minutes on a local model); that's why the runner calls us in a worker thread.
         #    Any exception (our agent's EmptyReplyError, a model timeout) propagates up,
         #    and the runner turns it into an ERROR episode.
-        sim = run_simulation(
-            orchestrator, evaluation_type=EvaluationType.ALL, communicate_scoring=self._scoring
-        )
+        #    In platform mode the tools run in a platform episode of their own.
+        tools = self._platform.episode(f"eval-{uuid4().hex}") if self._platform else nullcontext()
+        with tools as session:
+            if session is not None:
+                route_tools(orchestrator.environment, session)
+            sim = run_simulation(
+                orchestrator, evaluation_type=EvaluationType.ALL, communicate_scoring=self._scoring
+            )
         # 4. Translate τ²'s result into our benchmark-neutral Episode.
         return to_episode(sim, run_id, trial, seed)
 

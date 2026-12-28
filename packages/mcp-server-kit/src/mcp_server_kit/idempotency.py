@@ -5,8 +5,6 @@ retries. The key is claimed before the write and the result recorded after it. A
 no result means the write may or may not have happened, so it is never run again.
 """
 
-import hashlib
-import json
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any, Protocol
 
@@ -15,12 +13,15 @@ from mcp.shared.exceptions import MCPError
 from mcp_types import INTERNAL_ERROR, INVALID_PARAMS
 from pydantic import BaseModel
 
+from mcp_server_kit.audit import hash_arguments
+
 
 class ToolOutcome(BaseModel):
     """What the agent sees. `is_error` means the tool said no, not that the platform failed."""
 
     text: str
     is_error: bool = False
+    rejected: bool = False  # refused before the tool ran (bad arguments); implies is_error
 
 
 class StoredCall(BaseModel):
@@ -46,8 +47,7 @@ async def run_once(
     arguments: Mapping[str, Any],
     execute: Callable[[], Awaitable[ToolOutcome]],
 ) -> ToolOutcome:
-    call = json.dumps([tool, dict(arguments)], sort_keys=True)
-    fingerprint = hashlib.sha256(call.encode()).hexdigest()
+    fingerprint = hash_arguments(tool, arguments)
     earlier = await store.claim(episode_id, key, fingerprint)
     if earlier is not None:
         if earlier.fingerprint != fingerprint:

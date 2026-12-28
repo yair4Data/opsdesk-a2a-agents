@@ -7,6 +7,7 @@ root_packages =
     opsdesk
     agent_evals
     mcp_server_kit
+    resilience
     domain_service
     mcp_orders
     mcp_billing
@@ -20,6 +21,7 @@ source_modules =
     opsdesk
     agent_evals
     mcp_server_kit
+    resilience
 forbidden_modules =
     domain_service
     mcp_orders
@@ -61,6 +63,7 @@ type = forbidden
 source_modules =
     mcp_server_kit.server
     mcp_server_kit.idempotency
+    mcp_server_kit.audit
 forbidden_modules =
     grpc
     psycopg
@@ -77,3 +80,19 @@ forbidden_modules =
     opsdesk
     tau2
     agent_evals
+
+[importlinter:contract:resilience-is-standard-library-only]
+name = resilience imports no other workspace member and no client library
+type = forbidden
+source_modules =
+    resilience
+forbidden_modules =
+    opsdesk_contracts
+    opsdesk
+    agent_evals
+    mcp_server_kit
+    grpc
+    httpx
+    httpx2
+    mcp
+    pydantic
