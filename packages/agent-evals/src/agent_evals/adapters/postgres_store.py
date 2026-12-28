@@ -79,10 +79,19 @@ class PostgresStore:
                 ),
             )
             cur.executemany(
-                """INSERT INTO turn (episode_id, turn_idx, role, content, tokens_in, tokens_out)
-                   VALUES (%s, %s, %s, %s, %s, %s)""",
+                """INSERT INTO turn (episode_id, turn_idx, role, agent_name, content,
+                     tokens_in, tokens_out)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s)""",
                 [
-                    (e.episode_id, t.turn_idx, t.role, Jsonb(t.content), t.tokens_in, t.tokens_out)
+                    (
+                        e.episode_id,
+                        t.turn_idx,
+                        t.role,
+                        t.agent_name,
+                        Jsonb(t.content),
+                        t.tokens_in,
+                        t.tokens_out,
+                    )
                     for t in e.turns
                 ],
             )

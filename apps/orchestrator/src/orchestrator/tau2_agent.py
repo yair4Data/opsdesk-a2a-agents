@@ -29,7 +29,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from tau2.agent.base_agent import HalfDuplexAgent, ValidAgentInputMessage
 from tau2.data_model.message import (
     APICompatibleMessage,
@@ -42,10 +42,12 @@ from tau2.environment.tool import Tool
 from tau2.registry import registry
 from tau2.utils.llm_utils import to_litellm_messages
 
-from orchestrator.baseline import BaselineAgent, BaselineConfig, Completion
+from orchestrator.baseline import BaselineAgent, BaselineConfig, Completion, TurnResult
+from orchestrator.team import TeamAgent, TeamState
 
 # The name you put in TextRunConfig(agent=...). τ²'s own agent is "llm_agent".
 AGENT_NAME = "opsdesk_baseline"
+TEAM_AGENT_NAME = "opsdesk_team"
 
 
 class Tau2AgentState(BaseModel):
@@ -55,6 +57,7 @@ class Tau2AgentState(BaseModel):
     # This is the conversation memory. τ² stores this object and hands it back every turn,
     # which is why BaselineAgent itself can stay stateless.
     messages: list[APICompatibleMessage]
+    team: TeamState = Field(default_factory=TeamState)  # unused by the baseline
 
 
 # HalfDuplexAgent is τ²'s base class for turn-based (text) agents: one side speaks at a
@@ -70,6 +73,9 @@ class Tau2BaselineAgent(HalfDuplexAgent[Tau2AgentState]):
         # conversation.
         return Tau2AgentState(messages=list(message_history or []))
 
+    def _run_turn(self, conversation: list[dict[str, Any]], state: Tau2AgentState) -> TurnResult:
+        return self.agent.run_turn(conversation)
+
     def generate_next_message(
         self, message: ValidAgentInputMessage, state: Tau2AgentState
     ) -> tuple[AssistantMessage, Tau2AgentState]:
@@ -84,7 +90,7 @@ class Tau2BaselineAgent(HalfDuplexAgent[Tau2AgentState]):
         # 2. Convert τ² messages to the OpenAI-style dicts LiteLLM takes (τ²'s own
         #    converter, so the model sees exactly what τ²'s built-in agent would send),
         #    and ask the baseline for the next reply. This is where the LangGraph graph runs.
-        turn = self.agent.run_turn(to_litellm_messages(state.messages))
+        turn = self._run_turn(to_litellm_messages(state.messages), state)
 
         # 3. Convert the reply back into τ²'s AssistantMessage. τ² validates it: exactly one
         #    of text or tool calls, which the baseline already guarantees.
@@ -109,12 +115,33 @@ class Tau2BaselineAgent(HalfDuplexAgent[Tau2AgentState]):
                 "reply_attempts": turn.attempts,
                 "reply_retries": turn.retries,
                 "rejected": turn.problems,
+                "agent": turn.agent,  # stored as turn.agent_name
             },
         )
 
         # 4. Our own reply is part of the history too, so the next turn's model call sees it.
         state.messages.append(reply)
         return reply, state
+
+
+class Tau2TeamAgent(Tau2BaselineAgent):
+    """The specialists (team.py). τ² sees one agent; which one spoke is in `raw_data`."""
+
+    def __init__(self, tools: list[Tool], domain_policy: str, team: TeamAgent) -> None:
+        HalfDuplexAgent.__init__(self, tools=tools, domain_policy=domain_policy)
+        self.team = team
+
+    def _run_turn(self, conversation: list[dict[str, Any]], state: Tau2AgentState) -> TurnResult:
+        turn, state.team = self.team.run_turn(conversation, state.team)
+        return turn
+
+
+def create_team_agent(
+    tools: list[Tool], domain_policy: str, complete: Completion | None = None, **kwargs: Any
+) -> Tau2TeamAgent:
+    config = BaselineConfig(model=kwargs["llm"], llm_args=dict(kwargs.get("llm_args") or {}))
+    schemas = [tool.openai_schema for tool in tools]
+    return Tau2TeamAgent(tools, domain_policy, TeamAgent(config, domain_policy, schemas, complete))
 
 
 def create_agent(
@@ -132,8 +159,9 @@ def create_agent(
 
 
 def register() -> None:
-    """Make `AGENT_NAME` available to τ². Safe to call more than once."""
+    """Make our agents available to τ² by name. Safe to call more than once."""
     # τ²'s registry is a process-wide global and raises on a duplicate name, hence the check.
     # Registering a factory is how outside code adds an agent without editing τ² (ADR 0002).
-    if AGENT_NAME not in registry.get_agents():
-        registry.register_agent_factory(create_agent, AGENT_NAME)
+    for name, factory in ((AGENT_NAME, create_agent), (TEAM_AGENT_NAME, create_team_agent)):
+        if name not in registry.get_agents():
+            registry.register_agent_factory(factory, name)

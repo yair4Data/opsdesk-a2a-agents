@@ -113,6 +113,10 @@ class ToolCallRequest:
     arguments: dict[str, Any]
 
 
+ToolCallCheck = Callable[[list[ToolCallRequest]], str | None]
+"""Returns what is wrong with a reply's tool calls, or None."""
+
+
 @dataclass
 class TurnResult:
     """One valid assistant reply: text for the user, or tool calls, never both or neither."""
@@ -125,10 +129,11 @@ class TurnResult:
     cost: float | None  # None: a hosted model LiteLLM has no price for
     seconds: float
     problems: list[str]  # why each rejected attempt was rejected
+    agent: str = "baseline"  # who produced the reply (the team has several agents)
 
     @property
     def retries(self) -> int:
-        return self.attempts - 1
+        return len(self.problems)
 
 
 # ---------------------------------------------------------------------------------------
@@ -214,8 +219,16 @@ def response_cost(model: str, response: Any) -> float | None:
 # ---------------------------------------------------------------------------------------
 
 
-def build_graph(config: BaselineConfig, tools: list[dict[str, Any]], complete: Completion) -> Any:
-    """Compile the per-turn graph. `tools` are OpenAI function schemas."""
+def build_graph(
+    config: BaselineConfig,
+    tools: list[dict[str, Any]],
+    complete: Completion,
+    check: ToolCallCheck | None = None,
+) -> Any:
+    """Compile the per-turn graph. `tools` are OpenAI function schemas.
+
+    `check` can reject well-formed tool calls too; the model then gets the usual nudge.
+    """
 
     # NODE: one model call = one attempt. `config`, `tools` and `complete` come from the
     # enclosing function (a closure), so the node itself only takes the state.
@@ -240,6 +253,8 @@ def build_graph(config: BaselineConfig, tools: list[dict[str, Any]], complete: C
         )
 
         content, calls, problem = parse_reply(response.choices[0].message)
+        if problem is None and calls and check is not None:
+            problem = check(calls)
         usage = getattr(response, "usage", None)
         cost = response_cost(config.model, response)
         previous = state.get("cost", 0.0)

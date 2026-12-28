@@ -65,7 +65,12 @@ def test_episode_turns_build_history_and_record_retries(
     )
     assert first.content is None and first.tool_calls is not None
     assert first.tool_calls[0].arguments == {"order_id": "#W1"}
-    assert first.raw_data == {"reply_attempts": 1, "reply_retries": 0, "rejected": []}
+    assert first.raw_data == {
+        "reply_attempts": 1,
+        "reply_retries": 0,
+        "rejected": [],
+        "agent": "baseline",
+    }
 
     results = MultiToolMessage(
         role="tool",
@@ -82,3 +87,30 @@ def test_episode_turns_build_history_and_record_retries(
     assert [m["role"] for m in sent] == ["system", "user", "assistant", "tool"]
     assert sent[3]["tool_call_id"] == "call_0"
     assert [m.role for m in state.messages] == ["user", "assistant", "tool", "assistant"]
+
+
+def test_team_adapter_keeps_the_plan_between_turns_and_names_the_speaker(
+    fake: Any, reply: Callable[..., Any]
+) -> None:
+    from orchestrator.baseline import TurnResult
+    from orchestrator.tau2_agent import Tau2TeamAgent
+    from orchestrator.team import TeamAgent, TeamState
+
+    class FakeTeam(TeamAgent):
+        def __init__(self) -> None:
+            self.seen: list[TeamState] = []
+
+        def run_turn(
+            self, conversation: list[dict[str, Any]], state: TeamState
+        ) -> tuple[TurnResult, TeamState]:
+            self.seen.append(state)
+            turn = TurnResult("hi", [], 1, 1, 1, 0.0, 0.0, [], agent="billing")
+            return turn, TeamState(notes=[*state.notes, "x"])
+
+    team = FakeTeam()
+    agent = Tau2TeamAgent([as_tool(get_order)], "policy", team)
+    state = agent.get_init_state()
+    for text in ("a", "b"):
+        message, state = agent.generate_next_message(UserMessage(role="user", content=text), state)
+    assert [s.notes for s in team.seen] == [[], ["x"]]
+    assert message.raw_data is not None and message.raw_data["agent"] == "billing"

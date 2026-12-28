@@ -1,12 +1,13 @@
 # orchestrator (app)
 
-LangGraph agents for the opsdesk domain. In phase 1 that's the **single-agent baseline** and
-its τ²-bench adapter. Phase 3 adds the router, specialists and A2A calls here.
+LangGraph agents for the opsdesk domain: the **single-agent baseline**, the **team** (a router
+and specialists), and their τ²-bench adapter. A2A calls come later in phase 3.
 
 | File | Role |
 |---|---|
 | [`baseline.py`](../../apps/orchestrator/src/orchestrator/baseline.py) | The turn graph and `BaselineAgent`. No τ² imports. |
-| [`tau2_agent.py`](../../apps/orchestrator/src/orchestrator/tau2_agent.py) | `Tau2BaselineAgent` (a τ² `HalfDuplexAgent`), the agent factory, `register()`. |
+| [`team.py`](../../apps/orchestrator/src/orchestrator/team.py) | Router + specialists, `TeamAgent` and `TeamState` ([ADR 0012](../adr/0012-specialist-team.md)). No τ² imports. |
+| [`tau2_agent.py`](../../apps/orchestrator/src/orchestrator/tau2_agent.py) | `Tau2BaselineAgent` and `Tau2TeamAgent` (τ² `HalfDuplexAgent`s), their factories, `register()`. |
 | [`platform_tools.py`](../../apps/orchestrator/src/orchestrator/platform_tools.py) | Platform mode: an episode's tool calls over MCP, with tokens, idempotency keys and retries ([ADR 0011](../adr/0011-platform-mode.md)). |
 | [`run_eval.py`](../../apps/orchestrator/src/orchestrator/run_eval.py) | `opsdesk-eval` / `make eval`: wires this agent into [agent-evals](agent-evals.md). |
 
@@ -20,7 +21,7 @@ user, or one or more tool calls, never both or neither. It doesn't run tools. In
 mode τ² runs them and sends the results back as the next turn; in platform mode the MCP servers
 run them ([agent-evals](agent-evals.md#two-modes-who-runs-the-tools)). The agent can't tell.
 
-## How it works (one τ² turn)
+## How the baseline works (one τ² turn)
 
 ```mermaid
 sequenceDiagram
@@ -49,7 +50,51 @@ START -> call_model --valid reply, or no attempts left--> END
             +----+ invalid reply, attempts left
 ```
 
+## How the team works
+
+```mermaid
+flowchart TB
+    S((turn starts)) --> N{who's next?}
+    N -- "no customer identified" --> I[identity]
+    N -- "profile not read yet" --> L["load_profile<br/>(no model call)"]
+    N -- "nothing planned" --> R[router]
+    N -- "first step of the plan" --> SP[account / order / billing]
+    I --> E((reply))
+    L --> E
+    R -- "text or transfer" --> E
+    R -- plan --> N
+    SP -- "text or domain tool call" --> E
+    SP -- hand_back --> N
+```
+
+| Agent | Can do | Policy it sees |
+|---|---|---|
+| identity | look a customer up, transfer | general rules |
+| router | plan, transfer | general and action rules |
+| account | read the profile and orders, change the default address | + domain basics |
+| order | read orders and products, change address or items, exchange | + modify, items, exchange |
+| billing | read orders, cancel, return, change payment | + cancel, modify, payment, return |
+
+An example: "cancel #W1 and exchange #W2".
+
+1. `identity` asks for an email or name + zip code and calls a lookup tool.
+2. `load_profile` requests the profile. The router plans `[billing: cancel #W1, order: exchange #W2]`.
+3. `billing` checks the order, asks for confirmation and cancels. The customer's "yes" goes
+   straight to it, without a router call.
+4. `billing` calls `hand_back(done)`; `order` starts in the same turn, with a note on what was done.
+
+Run it: `make eval TASKS=0 AGENT=team`. The run's `settings.agent` is `opsdesk_team`, and
+`turn.agent_name` in Postgres says which agent wrote each reply.
+
 ## Key concepts
+
+> [!IMPORTANT]
+> **Rules without exceptions belong in code.** Before the customer is identified, no agent holds
+> a tool that reads a profile or changes anything, so no prompt can talk it into that.
+
+> [!IMPORTANT]
+> **Sticky specialist.** The plan's first step stays active across turns, until its specialist
+> hands back. The state that makes this work (`TeamState`) is separate from the conversation.
 
 > [!IMPORTANT]
 > **Two loops, two owners.** The *agent loop* (model → tools → model) is owned by τ² in
@@ -77,11 +122,21 @@ START -> call_model --valid reply, or no attempts left--> END
 
 ## Design decisions
 
-See [ADR 0003](../adr/0003-baseline-agent-design.md): one-turn graph, LiteLLM called
+Team: [ADR 0012](../adr/0012-specialist-team.md). Baseline:
+[ADR 0003](../adr/0003-baseline-agent-design.md): one-turn graph, LiteLLM called
 directly rather than through a LangChain chat model, nudge-and-retry, and raising
 (`EmptyReplyError`) instead of a fallback text when every attempt fails.
 
 ## Pitfalls
+
+> [!WARNING]
+> **The history shows tools the agent doesn't have.** A model tends to imitate a colleague's
+> earlier call. `_Agent._check` rejects names outside its own list and asks again.
+
+> [!WARNING]
+> **Item changes lock an order.** After `modify_pending_order_items` the order can't be modified
+> or cancelled any more, so the order of steps across specialists matters. Only the router's
+> prompt handles this.
 
 > [!WARNING]
 > **τ² aborts an episode on an empty message, or on a message with both text and tool

@@ -43,6 +43,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--config-name", default="baseline", help="ablation row name")
     p.add_argument("--domain", default="retail")
     p.add_argument(
+        "--agent",
+        choices=["baseline", "team"],
+        default="baseline",
+        help="one agent with every tool, or router + specialists (ADR 0012)",
+    )
+    p.add_argument(
         "--mode",
         choices=["benchmark", "platform"],
         default="benchmark",
@@ -92,7 +98,7 @@ def main(argv: list[str] | None = None) -> None:
     from opsdesk_contracts.evals import EpisodeStatus, EvalRun
 
     from orchestrator.platform_tools import PlatformSettings, PlatformTools
-    from orchestrator.tau2_agent import AGENT_NAME, register
+    from orchestrator.tau2_agent import AGENT_NAME, TEAM_AGENT_NAME, register
 
     # Build the three settings objects the blocks take, all from CLI flags:
     # - Tau2Settings: how τ² plays one episode (models for every role, timeouts);
@@ -103,9 +109,10 @@ def main(argv: list[str] | None = None) -> None:
     llm_args: dict[str, object] = {"temperature": 0.0}
     if args.no_think:
         llm_args["think"] = False
+    agent = TEAM_AGENT_NAME if args.agent == "team" else AGENT_NAME
     tau2 = Tau2Settings(
         domain=args.domain,
-        agent=AGENT_NAME,
+        agent=agent,
         agent_model=args.model,
         user_model=args.model,
         judge_model=args.model,
@@ -130,7 +137,7 @@ def main(argv: list[str] | None = None) -> None:
             "llm_args": tau2.role_args,
             "episode_timeout_s": tau2.episode_timeout_s,
             "max_steps": tau2.max_steps,
-            "agent": AGENT_NAME,
+            "agent": agent,
             "mode": args.mode,
             **settings.model_dump(exclude={"cost_cap_usd"}),
         },

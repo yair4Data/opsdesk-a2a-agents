@@ -4,7 +4,8 @@ Multi-agent customer-ops platform: LangGraph + Google ADK over A2A, stateless
 OAuth-protected MCP servers on Kubernetes, gRPC services, guardrails, and a trajectory
 eval pipeline on τ²-bench.
 
-**Status:** phase 2, a single agent whose tools run on Kubernetes (MCP, OAuth, gRPC).
+**Status:** phase 3, a router with specialist agents next to the single-agent baseline; tools run
+on Kubernetes (MCP, OAuth, gRPC).
 
 ## Quickstart
 

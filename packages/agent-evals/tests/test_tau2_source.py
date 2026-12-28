@@ -9,6 +9,7 @@ import pytest
 import tau2.evaluator.evaluator_nl_assertions as nl_eval
 from agent_evals.adapters.tau2_source import (
     ToolParityError,
+    _turn,
     configure_nl_judge,
     route_tools,
     to_episode,
@@ -209,3 +210,10 @@ def test_a_rejected_call_runs_nowhere_and_is_skipped_by_replay() -> None:
     message = env.get_response(ORDER)
     assert (message.error, message.execution_status) == (True, "rejected")
     assert local_calls == []
+
+
+def test_a_turn_records_which_agent_of_a_team_spoke() -> None:
+    message = agent(content="hi")
+    message.raw_data = {"agent": "billing"}
+    assert _turn(1, message).agent_name == "billing"
+    assert _turn(0, UserMessage(role="user", content="hi")).agent_name is None

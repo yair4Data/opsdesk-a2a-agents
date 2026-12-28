@@ -55,6 +55,7 @@ class Turn(BaseModel):
 
     turn_idx: int
     role: Literal["user", "agent", "tool"]
+    agent_name: str | None = None  # which agent spoke, when a team plays the agent role
     content: dict[str, Any]  # the message as the benchmark recorded it
     tokens_in: int | None = None
     tokens_out: int | None = None

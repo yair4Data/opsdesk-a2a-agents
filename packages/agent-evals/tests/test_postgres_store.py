@@ -61,7 +61,13 @@ def test_round_trip(store: object) -> None:
         tokens_out=2,
         turns=[
             Turn(turn_idx=0, role="user", content={"content": "hi"}),
-            Turn(turn_idx=1, role="agent", content={"tool_calls": []}, tokens_in=10),
+            Turn(
+                turn_idx=1,
+                role="agent",
+                agent_name="billing",
+                content={"tool_calls": []},
+                tokens_in=10,
+            ),
         ],
         tool_calls=[ToolCallRecord(turn_idx=1, tool_name="get_order", args={"id": 1}, status="ok")],
     )
@@ -86,8 +92,8 @@ def test_round_trip(store: object) -> None:
         # `success` is generated from status: NULL for errors, never a fake False
         assert rows == [("0", "success", True), ("1", "error", None)]
         assert conn.execute(
-            "SELECT count(*) FROM turn WHERE episode_id = %s", (ok.episode_id,)
-        ).fetchone() == (2,)
+            "SELECT agent_name FROM turn WHERE episode_id = %s ORDER BY turn_idx", (ok.episode_id,)
+        ).fetchall() == [(None,), ("billing",)]
         assert conn.execute(
             "SELECT tool_name, args FROM tool_call WHERE episode_id = %s", (ok.episode_id,)
         ).fetchone() == ("get_order", {"id": 1})

@@ -37,12 +37,13 @@ db-down: ## Stop local Postgres (data is kept in the pgdata volume)
 TASKS ?= 0
 TRIALS ?= 1
 MODE ?= benchmark
-eval: ## Run the baseline on tau2 retail: make eval TASKS=0,1,2 TRIALS=1 (needs db-up + Ollama; MODE=platform also make up)
-	uv run opsdesk-eval --tasks $(TASKS) --trials $(TRIALS) --mode $(MODE)
+AGENT ?= baseline
+eval: ## Run the baseline on tau2 retail: make eval TASKS=0,1,2 TRIALS=1 (needs db-up + Ollama; MODE=platform also make up; AGENT=team)
+	uv run opsdesk-eval --tasks $(TASKS) --trials $(TRIALS) --mode $(MODE) --agent $(AGENT)
 
 SMOKE_TASKS := 0,1,2,3,4,5,6,7,8,9
 eval-smoke: ## 10 fixed retail tasks, k=1, main local model (~2 h; needs db-up + Ollama)
-	uv run opsdesk-eval --tasks $(SMOKE_TASKS) --trials 1 --config-name smoke --mode $(MODE)
+	uv run opsdesk-eval --tasks $(SMOKE_TASKS) --trials 1 --config-name smoke --mode $(MODE) --agent $(AGENT)
 
 # Targets below are filled in by later phases.
 up: ## kind cluster -> build images -> helm install -> seed data (ENV_FILE=.env)

@@ -139,6 +139,13 @@ GPU). Compare smoke runs only with each other: 10 tasks give a very wide margin 
 ## Pitfalls
 
 > [!WARNING]
+> **A client library is part of the experiment.** LiteLLM 1.82.6 left the assistant's own
+> `tool_calls` out of the history it sent to Ollama; 1.103.1 includes them. Same model, seed and
+> prompt, but the model sees a different conversation from the first tool call on. The smoke run
+> of 2026-12-17 used the old version, so it can't be compared with later runs. The sign was
+> `tokens_in` differing on a turn whose stored conversation was identical.
+
+> [!WARNING]
 > **The judge override must target `tau2.evaluator.evaluator_nl_assertions`, not
 > `tau2.config`.** The evaluator module copies the constant at import, so changing
 > `tau2.config` afterwards changes nothing, and the paid default judge keeps running. A unit
