@@ -42,6 +42,7 @@ def test_defaults_are_the_adr_0001_model_and_the_section_10_cap() -> None:
     args = parse_args(["--tasks", "0,1"])
     assert args.model == "ollama_chat/qwen3.8:27b-q4_K_M"
     assert (args.trials, args.concurrency, args.cost_cap, args.seed) == (1, 1, 2.0, 300)
+    assert args.mode == "benchmark"  # needs no cluster
 
 
 def test_scores_print_with_unknown_values() -> None:

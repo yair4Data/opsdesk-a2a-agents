@@ -1,13 +1,20 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from typing import Any
 from uuid import uuid4
 
 import pytest
 import tau2.evaluator.evaluator_nl_assertions as nl_eval
-from agent_evals.adapters.tau2_source import configure_nl_judge, to_episode
+from agent_evals.adapters.tau2_source import (
+    ToolParityError,
+    configure_nl_judge,
+    route_tools,
+    to_episode,
+)
 from opsdesk_contracts.evals import EpisodeStatus
+from opsdesk_contracts.tools import ToolReply
 from tau2.data_model.message import AssistantMessage, ToolCall, ToolMessage, UserMessage
 from tau2.data_model.simulation import RewardInfo, SimulationRun, TerminationReason
 
@@ -144,3 +151,61 @@ def test_missing_reward_is_an_error() -> None:
 def test_unknown_agent_price_makes_episode_cost_unknown() -> None:
     episode = to_episode(simulation(last_agent_cost=None), RUN, trial=0, seed=1)
     assert episode.cost_usd is None
+
+
+# --- platform mode ---
+
+
+class LocalTools:
+    """Just the part of τ²'s environment that `route_tools` touches."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def get_response(self, call: ToolCall) -> ToolMessage:
+        self.calls.append(call.name)
+        return ToolMessage(id=call.id, role="tool", content="42", requestor=call.requestor)
+
+
+class FakeSession:
+    tool_names = frozenset({"get_order_details"})
+
+    def __init__(self, reply: ToolReply) -> None:
+        self.reply = reply
+        self.calls: list[str] = []
+
+    def call(self, name: str, arguments: Mapping[str, Any]) -> ToolReply:
+        self.calls.append(name)
+        return self.reply
+
+
+def routed(reply: ToolReply) -> tuple[Any, FakeSession, list[str]]:
+    env: Any = LocalTools()
+    session = FakeSession(reply)
+    route_tools(env, session)
+    return env, session, env.calls
+
+
+ORDER = ToolCall(id="c1", name="get_order_details", arguments={"order_id": "#W1"})
+
+
+def test_served_tools_run_on_the_platform_and_the_rest_in_tau2() -> None:
+    env, session, _ = routed(ToolReply(text="42"))
+    assert env.get_response(ORDER).content == "42"
+    env.get_response(ToolCall(id="c2", name="calculate", arguments={}))
+    env.get_response(ORDER.model_copy(update={"requestor": "user"}))
+    assert session.calls == ["get_order_details"]
+
+
+@pytest.mark.parametrize("reply", [ToolReply(text="43"), ToolReply(text="42", is_error=True)])
+def test_an_answer_that_differs_from_tau2s_stops_the_episode(reply: ToolReply) -> None:
+    env, _, _ = routed(reply)
+    with pytest.raises(ToolParityError, match="get_order_details"):
+        env.get_response(ORDER)
+
+
+def test_a_rejected_call_runs_nowhere_and_is_skipped_by_replay() -> None:
+    env, _, local_calls = routed(ToolReply(text="Error: bad", is_error=True, rejected=True))
+    message = env.get_response(ORDER)
+    assert (message.error, message.execution_status) == (True, "rejected")
+    assert local_calls == []

@@ -12,6 +12,9 @@ from mcp.shared.exceptions import MCPError
 from mcp_server_kit import (
     EPISODE_ID_META,
     IDEMPOTENCY_KEY_META,
+    REJECTED_META,
+    AuditEvent,
+    AuditHook,
     McpServerSettings,
     ToolOutcome,
     ToolSpec,
@@ -51,6 +54,7 @@ def client(
     backend: FakeBackend,
     is_ready: bool = True,
     store: MemoryIdempotencyStore | None = None,
+    audit: AuditHook | None = None,
 ) -> TestClient:
     async def ready() -> bool:
         return is_ready
@@ -64,6 +68,7 @@ def client(
         "0",
         verifier=None,
         idempotency=store or MemoryIdempotencyStore(),
+        audit=audit,
     )
     return TestClient(app, base_url="http://127.0.0.1:8000")
 
@@ -250,9 +255,17 @@ def test_server_requires_a_token_and_the_tools_scope(verifier: JwtVerifier) -> N
     async def ready() -> bool:
         return True
 
-    settings = McpServerSettings(issuer=ISSUER, resource_url=RESOURCE)
+    settings, audit = McpServerSettings(issuer=ISSUER, resource_url=RESOURCE), FakeAudit()
     app = build_app(
-        "t", [ECHO, PAY], backend, settings, ready, "0", verifier=verifier, idempotency=store
+        "t",
+        [ECHO, PAY],
+        backend,
+        settings,
+        ready,
+        "0",
+        verifier=verifier,
+        idempotency=store,
+        audit=audit,
     )
     with TestClient(app, base_url="http://127.0.0.1:8000") as http:
         metadata = http.get("/.well-known/oauth-protected-resource/mcp").json()
@@ -272,6 +285,11 @@ def test_server_requires_a_token_and_the_tools_scope(verifier: JwtVerifier) -> N
         # The refusal claimed nothing: the same key still works once the scope is there.
         assert "result" in auth_call(http, "pay", token(scope="echo:write")).json()
         assert http.get("/healthz").status_code == 200  # probes need no token
+    assert [(e.client_id, e.outcome) for e in audit.events] == [
+        ("agent", "ok"),
+        ("agent", "denied"),
+        ("agent", "ok"),
+    ]
 
 
 def test_authentication_without_its_settings_is_refused(verifier: JwtVerifier) -> None:
@@ -280,3 +298,44 @@ def test_authentication_without_its_settings_is_refused(verifier: JwtVerifier) -
 
     with pytest.raises(ValueError, match="issuer"):
         build_app("t", [ECHO], FakeBackend(), McpServerSettings(), ready, "0", verifier=verifier)
+
+
+class FakeAudit:
+    def __init__(self) -> None:
+        self.events: list[AuditEvent] = []
+
+    async def record(self, event: AuditEvent) -> None:
+        self.events.append(event)
+
+
+def test_every_call_to_a_known_tool_is_audited_however_it_ends() -> None:
+    audit = FakeAudit()
+
+    class Backend(FakeBackend):
+        async def call(
+            self, tool: str, arguments: Mapping[str, Any], episode_id: str
+        ) -> ToolOutcome:
+            if arguments["text"] == "no":
+                return ToolOutcome(text="Error: no", is_error=True)
+            if arguments["text"] == "down":
+                raise MCPError(-32603, "backend UNAVAILABLE")
+            return ToolOutcome(text="fine")
+
+    with client(Backend(), audit=audit) as http:
+        call(http, {"text": "secret"})
+        call(http, {"text": "no"})
+        call(http, {"text": "down"})
+        rejected = call(http, {"text": 1})["result"]
+        call(http, {"text": "x"}, **{EPISODE_ID_META: "\ud800"})
+        call(http, {"text": "x"}, name="nope")  # not a tool: nothing to audit
+
+    assert [e.outcome for e in audit.events] == [
+        "ok",
+        "tool_error",
+        "failed",
+        "rejected",
+        "rejected",
+    ]
+    assert rejected["_meta"][REJECTED_META] is True
+    assert "secret" not in audit.events[0].model_dump_json()
+    assert audit.events[0].episode_id == "ep1"

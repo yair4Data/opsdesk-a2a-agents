@@ -7,6 +7,7 @@ its τ²-bench adapter. Phase 3 adds the router, specialists and A2A calls here.
 |---|---|
 | [`baseline.py`](../../apps/orchestrator/src/orchestrator/baseline.py) | The turn graph and `BaselineAgent`. No τ² imports. |
 | [`tau2_agent.py`](../../apps/orchestrator/src/orchestrator/tau2_agent.py) | `Tau2BaselineAgent` (a τ² `HalfDuplexAgent`), the agent factory, `register()`. |
+| [`platform_tools.py`](../../apps/orchestrator/src/orchestrator/platform_tools.py) | Platform mode: an episode's tool calls over MCP, with tokens, idempotency keys and retries ([ADR 0011](../adr/0011-platform-mode.md)). |
 | [`run_eval.py`](../../apps/orchestrator/src/orchestrator/run_eval.py) | `opsdesk-eval` / `make eval`: wires this agent into [agent-evals](agent-evals.md). |
 
 Design record: [ADR 0003](../adr/0003-baseline-agent-design.md), building on
@@ -16,7 +17,8 @@ Design record: [ADR 0003](../adr/0003-baseline-agent-design.md), building on
 
 Given the conversation so far, it produces the agent's **next reply**: a message to the
 user, or one or more tool calls, never both or neither. It doesn't run tools. In benchmark
-mode τ² runs them and sends the results back as the next turn.
+mode τ² runs them and sends the results back as the next turn; in platform mode the MCP servers
+run them ([agent-evals](agent-evals.md#two-modes-who-runs-the-tools)). The agent can't tell.
 
 ## How it works (one τ² turn)
 

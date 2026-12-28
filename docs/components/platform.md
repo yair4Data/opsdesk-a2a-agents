@@ -86,6 +86,7 @@ create their table at start, and Keycloak imports the realm.
 ```sh
 make up
 make smoke
+make eval MODE=platform TASKS=0   # a real episode through the cluster (needs make db-up, Ollama)
 kubectl --context kind-opsdesk get pods,hpa
 kubectl --context kind-opsdesk logs deploy/mcp-orders
 make down   # deletes the cluster and its data

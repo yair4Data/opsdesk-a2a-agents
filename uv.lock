@@ -19,6 +19,7 @@ members = [
     "opsdesk-contracts",
     "opsdesk-proto",
     "orchestrator",
+    "resilience",
 ]
 overrides = [{ name = "litellm", specifier = "==1.103.1" }]
 
@@ -46,7 +47,7 @@ wheels = [
 
 [[package]]
 name = "agent-evals"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/agent-evals" }
 dependencies = [
     { name = "opsdesk-contracts" },
@@ -1868,20 +1869,16 @@ name = "mcp-billing"
 version = "0.1.0"
 source = { editable = "apps/mcp_billing" }
 dependencies = [
-    { name = "grpcio-health-checking" },
     { name = "mcp-server-kit" },
     { name = "opsdesk-proto" },
     { name = "pydantic-settings" },
-    { name = "starlette" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "grpcio-health-checking", specifier = ">=1.86.1" },
     { name = "mcp-server-kit", editable = "packages/mcp-server-kit" },
     { name = "opsdesk-proto", editable = "packages/opsdesk-proto" },
     { name = "pydantic-settings", specifier = ">=2.10" },
-    { name = "starlette", specifier = ">=0.48" },
 ]
 
 [[package]]
@@ -1889,29 +1886,26 @@ name = "mcp-orders"
 version = "0.1.0"
 source = { editable = "apps/mcp_orders" }
 dependencies = [
-    { name = "grpcio-health-checking" },
     { name = "mcp-server-kit" },
     { name = "opsdesk-proto" },
     { name = "pydantic-settings" },
-    { name = "starlette" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "grpcio-health-checking", specifier = ">=1.86.1" },
     { name = "mcp-server-kit", editable = "packages/mcp-server-kit" },
     { name = "opsdesk-proto", editable = "packages/opsdesk-proto" },
     { name = "pydantic-settings", specifier = ">=2.10" },
-    { name = "starlette", specifier = ">=0.48" },
 ]
 
 [[package]]
 name = "mcp-server-kit"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/mcp-server-kit" }
 dependencies = [
     { name = "anyio" },
     { name = "grpcio" },
+    { name = "grpcio-health-checking" },
     { name = "jsonschema" },
     { name = "mcp" },
     { name = "mcp-types" },
@@ -1928,6 +1922,7 @@ dependencies = [
 requires-dist = [
     { name = "anyio", specifier = ">=4" },
     { name = "grpcio", specifier = ">=1.86.1" },
+    { name = "grpcio-health-checking", specifier = ">=1.86.1" },
     { name = "jsonschema", specifier = ">=4.20" },
     { name = "mcp", specifier = ">=2.4,<3" },
     { name = "mcp-types", specifier = ">=2.4,<3" },
@@ -2282,7 +2277,7 @@ wheels = [
 
 [[package]]
 name = "opsdesk-contracts"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/opsdesk-contracts" }
 dependencies = [
     { name = "pydantic" },
@@ -2312,24 +2307,38 @@ version = "0.1.0"
 source = { editable = "apps/orchestrator" }
 dependencies = [
     { name = "agent-evals", extra = ["postgres", "tau2"] },
+    { name = "anyio" },
     { name = "audioop-lts" },
+    { name = "grpcio" },
     { name = "httpx" },
+    { name = "httpx2" },
     { name = "langgraph" },
     { name = "litellm" },
+    { name = "mcp" },
+    { name = "mcp-server-kit" },
     { name = "opsdesk-contracts" },
+    { name = "opsdesk-proto" },
     { name = "pydantic-settings" },
+    { name = "resilience" },
     { name = "tau2" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "agent-evals", extras = ["tau2", "postgres"], editable = "packages/agent-evals" },
+    { name = "anyio", specifier = ">=4" },
     { name = "audioop-lts", specifier = ">=0.2.1" },
+    { name = "grpcio", specifier = ">=1.86.1" },
     { name = "httpx", specifier = ">=0.28" },
+    { name = "httpx2" },
     { name = "langgraph", specifier = ">=1.3.4" },
     { name = "litellm", specifier = "==1.103.1" },
+    { name = "mcp", specifier = ">=2.4,<3" },
+    { name = "mcp-server-kit", editable = "packages/mcp-server-kit" },
     { name = "opsdesk-contracts", editable = "packages/opsdesk-contracts" },
+    { name = "opsdesk-proto", editable = "packages/opsdesk-proto" },
     { name = "pydantic-settings", specifier = ">=2.10" },
+    { name = "resilience", editable = "packages/resilience" },
     { name = "tau2", git = "https://github.com/sierra-research/tau2-bench?rev=v2.0.0" },
 ]
 
@@ -3114,6 +3123,11 @@ sdist = { url = "https://files.pythonhosted.org/packages/f3/61/d7545dafb7ac2230c
 wheels = [
     { url = "https://files.pythonhosted.org/packages/3f/51/d4db610ef29373b879047326cbf6fa98b6c1969d6f6dc423279de2b1be2c/requests_toolbelt-1.0.0-py2.py3-none-any.whl", hash = "sha256:cccfdd665f0a24fcf4726e690f65639d272bb0637b9b92dfd91a5568ccf6bd06", size = 54481, upload-time = "2023-05-01T04:11:28.427Z" },
 ]
+
+[[package]]
+name = "resilience"
+version = "0.1.0"
+source = { editable = "packages/resilience" }
 
 [[package]]
 name = "rich"
