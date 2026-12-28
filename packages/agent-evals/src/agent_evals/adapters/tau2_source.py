@@ -225,6 +225,8 @@ def _turn(idx: int, message: Message) -> Turn:
     return Turn(
         turn_idx=idx,
         role=ROLES[message.role],  # type: ignore[arg-type]
+        # written by our agent wrapper, like reply_retries; None for anyone else
+        agent_name=(getattr(message, "raw_data", None) or {}).get("agent"),
         content=message.model_dump(mode="json", exclude_none=True),
         tokens_in=usage.get("prompt_tokens"),
         tokens_out=usage.get("completion_tokens"),
