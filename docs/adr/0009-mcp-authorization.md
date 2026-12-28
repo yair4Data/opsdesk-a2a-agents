@@ -38,4 +38,4 @@ own job, whatever its prompt is talked into.
 - A missing scope is a JSON-RPC error, so a client gets no OAuth step-up challenge.
 - The token does not limit which episode or customer it acts on; `episode_id` is still taken
   from `_meta`.
-- Agents don't fetch tokens yet: the eval runner's switch to platform mode will.
+- The agent runtime fetches tokens since [ADR 0011](0011-platform-mode.md).

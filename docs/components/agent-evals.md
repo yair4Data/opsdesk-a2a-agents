@@ -7,14 +7,52 @@ the run: task success, pass^1..pass^k, tokens, cost (total and per success), lat
 |---|---|
 | [`core/runner.py`](../../packages/agent-evals/src/agent_evals/core/runner.py) | `run_eval`: jobs, semaphore, budget, error episodes. No vendor imports. |
 | [`core/scorers.py`](../../packages/agent-evals/src/agent_evals/core/scorers.py) | `score(episodes) -> Scores`, `pass_hat_k`. Pure functions, no I/O. |
-| [`adapters/tau2_source.py`](../../packages/agent-evals/src/agent_evals/adapters/tau2_source.py) | τ² as a `TaskSource`: judge override, one episode, `to_episode`. |
+| [`adapters/tau2_source.py`](../../packages/agent-evals/src/agent_evals/adapters/tau2_source.py) | τ² as a `TaskSource`: judge override, one episode, `to_episode`; `route_tools` for platform mode. |
 | [`adapters/postgres_store.py`](../../packages/agent-evals/src/agent_evals/adapters/postgres_store.py) + [`postgres_schema.sql`](../../packages/agent-evals/src/agent_evals/adapters/postgres_schema.sql) | Schema v1 and the store. |
 | [`adapters/memory_store.py`](../../packages/agent-evals/src/agent_evals/adapters/memory_store.py) | The test fake. |
 | [`opsdesk_contracts/evals.py`](../../packages/opsdesk-contracts/src/opsdesk_contracts/evals.py) | The ports and models the core depends on. |
 | [`orchestrator/run_eval.py`](../../apps/orchestrator/src/orchestrator/run_eval.py) | Wiring: `.env`, git SHA, Ollama digests, agent registration, CLI. |
 
 Design record: [ADR 0004](../adr/0004-eval-runner.md). Integration with τ²:
-[ADR 0002](../adr/0002-tau2-integration.md).
+[ADR 0002](../adr/0002-tau2-integration.md), [ADR 0011](../adr/0011-platform-mode.md).
+
+## Two modes: who runs the tools
+
+| | `--mode benchmark` (default) | `--mode platform` |
+|---|---|---|
+| Tools run in | τ²'s environment, in this process | MCP servers → domain service |
+| Needs | Ollama, Postgres | also `make up` and `AGENT_ORCHESTRATOR_CLIENT_SECRET` |
+| User simulator, scoring | τ² | τ², unchanged |
+
+```mermaid
+sequenceDiagram
+    participant T as τ² orchestrator
+    participant R as route_tools
+    participant P as platform (MCP → gRPC)
+    participant E as τ² environment (reference)
+    T->>R: tool call
+    alt platform serves this tool
+        R->>P: same call
+        alt refused before running (bad arguments)
+            P-->>R: error, marked rejected
+            R-->>T: error, skipped by replay
+        else
+            R->>E: same call
+            R->>R: same text and error flag? else ToolParityError
+            R-->>T: the answer
+        end
+    else calculate, transfer_to_human_agents, unknown names
+        R->>E: call
+        E-->>T: the answer
+    end
+```
+
+`make eval-smoke MODE=platform`. The run's `settings` record the mode.
+
+> [!IMPORTANT]
+> **Check the parts, not only the score.** Two runs can differ because the models did. If every
+> tool answer is identical to τ²'s, the platform can't be the cause. So each call is compared as
+> it happens, and a difference ends the episode as an *error*.
 
 ## How it works
 

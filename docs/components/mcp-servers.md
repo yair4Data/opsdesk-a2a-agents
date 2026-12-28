@@ -10,6 +10,8 @@ The agent-facing side of the domain: τ²'s retail tools over MCP, in front of t
 | [`adapters/jwt_verifier.py`](../../packages/mcp-server-kit/src/mcp_server_kit/adapters/jwt_verifier.py) | Checks bearer tokens against the issuer's published keys (JWKS). |
 | [`deploy/keycloak/opsdesk-realm.json`](../../deploy/keycloak/opsdesk-realm.json) | Local authorization server: scopes, audiences, one client per agent. |
 | [`adapters/postgres_idempotency.py`](../../packages/mcp-server-kit/src/mcp_server_kit/adapters/postgres_idempotency.py) | The shared store (table `tool_idempotency`). |
+| [`audit.py`](../../packages/mcp-server-kit/src/mcp_server_kit/audit.py), [`adapters/log_audit.py`](../../packages/mcp-server-kit/src/mcp_server_kit/adapters/log_audit.py) | One event per tool call: `AuditHook` protocol, JSON log lines. |
+| [`adapters/grpc_server.py`](../../packages/mcp-server-kit/src/mcp_server_kit/adapters/grpc_server.py) | `GrpcMcpServer`: wires all of these into one server. An app is this plus `tools.json`. |
 | [`adapters/grpc_backend.py`](../../packages/mcp-server-kit/src/mcp_server_kit/adapters/grpc_backend.py) | Tool call to unary gRPC call, with a deadline. |
 | [`apps/mcp_orders`](../../apps/mcp_orders) | Port 8001: account and order tools (11). |
 | [`apps/mcp_billing`](../../apps/mcp_billing) | Port 8002: cancel, return, change payment (3). |
@@ -117,6 +119,13 @@ sequenceDiagram
 > **Two kinds of failure.** "The tool said no" is a result (`isError: true`) the model can
 > act on. "The platform broke" is a protocol error the runtime handles.
 
+- **Audit events:** every call to a known tool leaves one, whatever happened: `ok`,
+  `tool_error`, `rejected`, `denied` (no scope) or `failed` (platform broke, outcome of a write
+  unknown). It names the client, tool, episode and idempotency key, and holds a hash of the
+  arguments, not the arguments. Phase 4 adds an append-only table.
+- **Rejected calls:** a result with `_meta["opsdesk.dev/rejected"]` was refused before the tool
+  ran, so no state changed. The eval runner needs the difference
+  ([ADR 0011](../adr/0011-platform-mode.md)).
 - **Liveness vs readiness:** `/healthz` only says the process answers. `/readyz` also asks
   the domain service's gRPC health, and Postgres, and returns 503 if either is unavailable.
 - **Configuration:** `MCP_ORDERS_` / `MCP_BILLING_` + `HOST`, `PORT`, `DOMAIN_TARGET`,
@@ -152,6 +161,10 @@ See [ADR 0007](../adr/0007-mcp-servers.md): low-level SDK server, τ²'s definit
 > (`create_app` runs inside `asyncio.run`).
 
 > [!WARNING]
+> **A hash is not anonymization.** Arguments such as an order id are easy to guess and hash
+> again. Treat the audit log as personal data.
+
+> [!WARNING]
 > **Binding to `127.0.0.1` turns on the SDK's DNS-rebinding check:** requests with another
 > `Host` header are refused. In a container set `..._HOST=0.0.0.0`.
 
@@ -161,6 +174,7 @@ See [ADR 0007](../adr/0007-mcp-servers.md): low-level SDK server, τ²'s definit
 uv run pytest packages/mcp-server-kit apps/mcp_orders   # kit with a fake; 14-tool parity end to end
 make db-up && make test-db                               # the Postgres store, concurrent claims
 make auth-up                                             # Keycloak on :8080
+kubectl --context kind-opsdesk logs deploy/mcp-billing | grep audit   # audit events in the cluster
 set -a; . ./.env; set +a                                 # DATABASE_URL, MCP_*_ISSUER, MCP_*_JWKS_URL
 TAU2_DATA_DIR=... uv run domain-service &
 uv run mcp-orders &

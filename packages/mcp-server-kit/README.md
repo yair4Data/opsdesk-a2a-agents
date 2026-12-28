@@ -18,6 +18,9 @@ app = build_app(
 await serve(app, settings)  # /mcp, /healthz, /readyz
 ```
 
+In front of a gRPC service, `GrpcMcpServer(name, version, services, tools_file).main(settings)`
+does all of this (`adapters/grpc_server.py`). Pass `audit=` for one event per tool call.
+
 Every `tools/call` must carry `_meta["opsdesk.dev/episode-id"]`; write calls also
 `_meta["opsdesk.dev/idempotency-key"]`. `/mcp` needs a bearer token
 carrying the tool's `scope`. Details:

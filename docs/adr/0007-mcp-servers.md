@@ -40,10 +40,10 @@ tool names, descriptions, schemas and result strings as τ² gives it.
 - **No authentication yet** (added by [ADR 0009](0009-mcp-authorization.md)). Anyone who reaches a server can call it, and name any
   episode. Don't expose one until token validation lands (next phase 2 items).
 - **Known parity gap:** for malformed arguments the error text is ours, not τ²'s. Replay
-  compares write results, so such a call could raise a mismatch in platform mode. Settle it
-  when the eval runner switches to platform mode.
+  compares write results, so such a call could raise a mismatch in platform mode. Settled
+  by [ADR 0011](0011-platform-mode.md).
 - Schemas equal τ²'s as JSON, but the SDK may reorder keys on the wire, so a rendered
   prompt can differ slightly from benchmark mode.
 - τ²'s `calculate` and `transfer_to_human_agents` are not served. Platform mode needs them
-  from somewhere (the agent runtime is the likely place).
+  from somewhere (settled by [ADR 0011](0011-platform-mode.md): τ² runs them).
 - A τ² upgrade means regenerating `tools.json`; the drift test says when.

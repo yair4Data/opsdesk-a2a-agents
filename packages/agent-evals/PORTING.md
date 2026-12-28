@@ -9,6 +9,9 @@
 - `TrajectoryStore` (`create_run`, `save_episode`, `finish_run`), or reuse
   `PostgresStore` / `MemoryStore`.
 
+- Optional: a `ToolPlatform` (`opsdesk_contracts.tools`), to run τ²'s tool calls on your own
+  services (`Tau2TaskSource(settings, platform)`).
+
 **Settings:** `RunSettings` (task ids, trials, concurrency, cost cap, base seed). The
 Postgres store takes a libpq connection string.
 

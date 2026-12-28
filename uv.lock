@@ -47,7 +47,7 @@ wheels = [
 
 [[package]]
 name = "agent-evals"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/agent-evals" }
 dependencies = [
     { name = "opsdesk-contracts" },
@@ -2277,7 +2277,7 @@ wheels = [
 
 [[package]]
 name = "opsdesk-contracts"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/opsdesk-contracts" }
 dependencies = [
     { name = "pydantic" },
